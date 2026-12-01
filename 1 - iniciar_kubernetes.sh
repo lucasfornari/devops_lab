@@ -76,8 +76,23 @@ fi
 echo "Aguardando Metrics Server..."
 kubectl -n kube-system rollout status deployment/metrics-server --timeout=120s
 
+JA_EXISTIA=false
+if kubectl get deployment backend >/dev/null 2>&1; then
+    JA_EXISTIA=true
+fi
+
 echo "Aplicando manifests Kubernetes..."
 kubectl apply -f "$ROOT_DIR/k8s/"
+
+# kubectl apply não recria Pods quando só a imagem :latest mudou.
+if [[ "$JA_EXISTIA" == true ]]; then
+    kubectl rollout restart deployment/backend deployment/projeto-nginx
+fi
+
+# Depois do k8s/: em clusters antigos a NodePort 30080 ainda era do projeto-nginx.
+echo "Instalando/atualizando Ingress Controller..."
+kubectl apply -f "$ROOT_DIR/k8s/ingress-nginx/"
+kubectl -n ingress-nginx rollout status deployment/nginx-ingress-controller --timeout=180s
 
 echo "Aguardando os deployments..."
 kubectl rollout status deployment/postgres --timeout=180s
@@ -91,9 +106,12 @@ echo
 kubectl get services
 
 echo
+kubectl get ingress
+
+echo
 if docker port "${CLUSTER_NAME}-control-plane" 30080/tcp >/dev/null 2>&1; then
     echo "Aplicação disponível em http://localhost:8080"
 else
     echo "Este cluster foi criado sem o mapeamento da porta 8080. Recrie-o ou use:"
-    echo "  kubectl port-forward service/projeto-nginx 8080:80"
+    echo "  kubectl -n ingress-nginx port-forward service/nginx-ingress-controller 8080:80"
 fi

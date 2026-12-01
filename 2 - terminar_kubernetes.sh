@@ -21,8 +21,9 @@ cd "$ROOT_DIR"
 if kind get clusters | grep -Fxq "$CLUSTER_NAME"; then
     kind export kubeconfig --name "$CLUSTER_NAME" >/dev/null
     kubectl config use-context "$KIND_CONTEXT" >/dev/null
-    echo "Removendo deployments, services, HPAs, secrets e PVCs..."
+    echo "Removendo deployments, services, HPAs, ingress, configmaps, secrets e PVCs..."
     kubectl delete -f "$ROOT_DIR/k8s/" --ignore-not-found
+    kubectl delete -f "$ROOT_DIR/k8s/ingress-nginx/" --ignore-not-found
 
     echo "Destruindo cluster Kind '$CLUSTER_NAME'..."
     kind delete cluster --name "$CLUSTER_NAME"
