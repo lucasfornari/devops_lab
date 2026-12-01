@@ -1,29 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import Tag from 'primevue/tag'
 import type { StatusChamado } from '@/types'
+import { ROTULOS_STATUS, SEVERIDADE_STATUS } from '@/utils/rotulos'
 
-const props = defineProps<{ status: StatusChamado }>()
-
-const rotulos: Record<StatusChamado, string> = {
-  ABERTO: 'Aberto',
-  EM_ANDAMENTO: 'Em andamento',
-  RESOLVIDO: 'Resolvido',
-  FECHADO: 'Fechado',
-}
-
-const cores: Record<StatusChamado, string> = {
-  ABERTO: 'bg-primary-subtle text-primary-emphasis',
-  EM_ANDAMENTO: 'bg-warning-subtle text-warning-emphasis',
-  RESOLVIDO: 'bg-success-subtle text-success-emphasis',
-  FECHADO: 'bg-secondary-subtle text-secondary-emphasis',
-}
-
-const rotulo = computed(() => rotulos[props.status])
-const cor = computed(() => cores[props.status])
+defineProps<{ status: StatusChamado }>()
 </script>
 
 <template>
-  <span class="badge rounded-pill fw-semibold" :class="cor">
-    <i class="bi bi-circle-fill me-1" style="font-size: 0.45rem; vertical-align: middle"></i>{{ rotulo }}
-  </span>
+  <Tag :severity="SEVERIDADE_STATUS[status]" rounded>
+    <span class="flex items-center gap-1"><i class="pi pi-circle-fill !text-[0.45rem]"></i>{{ ROTULOS_STATUS[status] }}</span>
+  </Tag>
 </template>

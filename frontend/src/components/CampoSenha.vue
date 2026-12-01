@@ -1,20 +1,30 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import Password from 'primevue/password'
 
-defineOptions({ inheritAttrs: false })
+const props = defineProps<{
+  id: string
+  required?: boolean
+  minlength?: string
+  maxlength?: string
+  autocomplete?: string
+  placeholder?: string
+}>()
 const senha = defineModel<string>({ required: true })
-const visivel = ref(false)
 </script>
 
 <template>
-  <input v-bind="$attrs" v-model="senha" :type="visivel ? 'text' : 'password'" class="form-control" />
-  <button
-    type="button"
-    class="btn border"
-    :aria-label="visivel ? 'Ocultar senha' : 'Mostrar senha'"
-    :title="visivel ? 'Ocultar senha' : 'Mostrar senha'"
-    @click="visivel = !visivel"
-  >
-    <i class="bi" :class="visivel ? 'bi-eye-slash' : 'bi-eye'"></i>
-  </button>
+  <Password
+    v-model="senha"
+    :input-id="props.id"
+    :placeholder="props.placeholder"
+    :input-props="{
+      required: props.required,
+      minlength: props.minlength,
+      maxlength: props.maxlength,
+      autocomplete: props.autocomplete,
+    }"
+    :feedback="false"
+    toggle-mask
+    fluid
+  />
 </template>

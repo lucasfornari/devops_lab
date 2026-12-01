@@ -1,21 +1,34 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import Button from 'primevue/button'
+import Column from 'primevue/column'
+import DataTable from 'primevue/datatable'
+import InputText from 'primevue/inputtext'
+import { useConfirm } from 'primevue/useconfirm'
+import { useToast } from 'primevue/usetoast'
 import { atualizarCategoria, criarCategoria, excluirCategoria, listarCategorias } from '@/services/categorias'
 import type { Categoria } from '@/types'
 import { mensagemDeErro } from '@/utils/erros'
 import AlertError from '@/components/AlertError.vue'
 
+const confirm = useConfirm()
+const toast = useToast()
+
 const categorias = ref<Categoria[]>([])
 const nome = ref('')
 const emEdicao = ref<Categoria | null>(null)
+const carregando = ref(true)
 const salvando = ref(false)
 const erro = ref('')
 
 async function carregar() {
+  carregando.value = true
   try {
     categorias.value = await listarCategorias()
   } catch (e) {
     erro.value = mensagemDeErro(e, 'não foi possível carregar as categorias')
+  } finally {
+    carregando.value = false
   }
 }
 
@@ -29,11 +42,12 @@ function cancelarEdicao() {
   nome.value = ''
 }
 
-async function executar(acao: () => Promise<unknown>) {
+async function executar(acao: () => Promise<unknown>, sucesso: string) {
   salvando.value = true
   erro.value = ''
   try {
     await acao()
+    toast.add({ severity: 'success', summary: sucesso, life: 2500 })
     cancelarEdicao()
     await carregar()
   } catch (e) {
@@ -45,70 +59,75 @@ async function executar(acao: () => Promise<unknown>) {
 
 function salvar() {
   const dados = { nome: nome.value }
-  return executar(() =>
-    emEdicao.value ? atualizarCategoria(emEdicao.value.id, dados) : criarCategoria(dados),
-  )
+  const categoria = emEdicao.value
+  return categoria
+    ? executar(() => atualizarCategoria(categoria.id, dados), 'Categoria atualizada')
+    : executar(() => criarCategoria(dados), 'Categoria criada')
 }
 
 function excluir(categoria: Categoria) {
-  if (!confirm(`Excluir a categoria "${categoria.nome}"? Os chamados dela ficarão sem categoria.`)) return
-  return executar(() => excluirCategoria(categoria.id))
+  confirm.require({
+    header: 'Excluir categoria',
+    message: `Excluir a categoria "${categoria.nome}"? Os chamados dela ficarão sem categoria.`,
+    icon: 'pi pi-exclamation-triangle',
+    rejectLabel: 'Cancelar',
+    acceptLabel: 'Excluir',
+    rejectProps: { severity: 'secondary', variant: 'text' },
+    acceptProps: { severity: 'danger' },
+    accept: () => executar(() => excluirCategoria(categoria.id), 'Categoria excluída'),
+  })
 }
 
 onMounted(carregar)
 </script>
 
 <template>
-  <div class="card border-0 shadow-sm rounded-4">
-    <div class="card-body p-4">
-      <form class="d-flex flex-column flex-sm-row gap-2 mb-4" @submit.prevent="salvar">
-        <input
-          v-model="nome"
-          type="text"
-          required
-          maxlength="80"
-          :placeholder="emEdicao ? `Novo nome para ${emEdicao.nome}` : 'Nome da nova categoria'"
-          aria-label="Nome da categoria"
-          class="form-control rounded-pill"
-        />
-        <button type="submit" class="btn btn-primary rounded-pill px-4 text-nowrap" :disabled="salvando">
-          <i class="bi me-1" :class="emEdicao ? 'bi-check-lg' : 'bi-plus-lg'"></i>{{ emEdicao ? 'Salvar' : 'Adicionar' }}
-        </button>
-        <button v-if="emEdicao" type="button" class="btn btn-light rounded-pill px-4" @click="cancelarEdicao">
-          Cancelar
-        </button>
-      </form>
+  <div class="painel">
+    <form class="flex flex-col sm:flex-row gap-2 mb-6" @submit.prevent="salvar">
+      <InputText
+        v-model="nome"
+        required
+        maxlength="80"
+        :placeholder="emEdicao ? `Novo nome para ${emEdicao.nome}` : 'Nome da nova categoria'"
+        aria-label="Nome da categoria"
+        fluid
+      />
+      <Button type="submit" rounded class="shrink-0" :disabled="salvando">
+        <i class="pi" :class="emEdicao ? 'pi-check' : 'pi-plus'"></i>{{ emEdicao ? 'Salvar' : 'Adicionar' }}
+      </Button>
+      <Button v-if="emEdicao" severity="secondary" variant="text" rounded class="shrink-0" @click="cancelarEdicao">
+        Cancelar
+      </Button>
+    </form>
 
-      <AlertError v-if="erro" :mensagem="erro" class="mb-3" />
+    <AlertError v-if="erro" :mensagem="erro" class="mb-4" />
 
-      <p v-if="categorias.length === 0" class="text-body-secondary small mb-0">Nenhuma categoria cadastrada.</p>
-      <ul v-else class="list-group list-group-flush">
-        <li
-          v-for="categoria in categorias"
-          :key="categoria.id"
-          class="list-group-item d-flex align-items-center gap-2 px-0"
-        >
-          <i class="bi bi-tag text-body-secondary"></i>
-          <span class="me-auto">{{ categoria.nome }}</span>
-          <button
-            type="button"
-            class="btn btn-sm btn-outline-secondary rounded-pill"
-            :aria-label="`Editar ${categoria.nome}`"
-            @click="editar(categoria)"
-          >
-            <i class="bi bi-pencil"></i>
-          </button>
-          <button
-            type="button"
-            class="btn btn-sm btn-outline-danger rounded-pill"
-            :aria-label="`Excluir ${categoria.nome}`"
-            :disabled="salvando"
-            @click="excluir(categoria)"
-          >
-            <i class="bi bi-trash"></i>
-          </button>
-        </li>
-      </ul>
-    </div>
+    <DataTable :value="categorias" :loading="carregando" data-key="id" striped-rows paginator :rows="10">
+      <template #empty><span class="text-muted-color">Nenhuma categoria cadastrada.</span></template>
+      <Column field="nome" header="Nome" sortable>
+        <template #body="{ data }">
+          <span class="flex items-center gap-2"><i class="pi pi-tag text-muted-color"></i>{{ data.nome }}</span>
+        </template>
+      </Column>
+      <Column header="Ações" class="w-32 text-right">
+        <template #body="{ data }">
+          <div class="flex justify-end gap-1">
+            <Button severity="secondary" variant="text" rounded :aria-label="`Editar ${data.nome}`" @click="editar(data)">
+              <i class="pi pi-pencil"></i>
+            </Button>
+            <Button
+              severity="danger"
+              variant="text"
+              rounded
+              :aria-label="`Excluir ${data.nome}`"
+              :disabled="salvando"
+              @click="excluir(data)"
+            >
+              <i class="pi pi-trash"></i>
+            </Button>
+          </div>
+        </template>
+      </Column>
+    </DataTable>
   </div>
 </template>

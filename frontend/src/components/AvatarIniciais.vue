@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import Avatar from 'primevue/avatar'
 
-const props = withDefaults(defineProps<{ nome: string; tamanho?: number }>(), { tamanho: 36 })
+const props = withDefaults(defineProps<{ nome: string; tamanho?: 'normal' | 'large' | 'xlarge' }>(), {
+  tamanho: 'normal',
+})
 
 const iniciais = computed(() =>
   props.nome
@@ -14,10 +17,5 @@ const iniciais = computed(() =>
 </script>
 
 <template>
-  <span
-    class="icone-redondo bg-primary-subtle text-primary-emphasis"
-    :style="{ width: `${tamanho}px`, height: `${tamanho}px`, fontSize: `${tamanho * 0.38}px` }"
-  >
-    {{ iniciais }}
-  </span>
+  <Avatar :label="iniciais" :size="tamanho" shape="circle" class="!bg-primary-100 !text-primary-700 dark:!bg-primary-900 dark:!text-primary-200 font-semibold shrink-0" />
 </template>

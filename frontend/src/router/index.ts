@@ -1,55 +1,87 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import LayoutPrincipal from '@/layouts/LayoutPrincipal.vue'
+import LayoutAutenticacao from '@/layouts/LayoutAutenticacao.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior: () => ({ top: 0 }),
   routes: [
     {
-      path: '/login',
-      name: 'login',
-      component: () => import('../views/LoginView.vue'),
+      path: '/',
+      component: LayoutPrincipal,
+      meta: { requerAuth: true },
+      children: [
+        {
+          path: '',
+          name: 'chamados',
+          component: () => import('@/views/ChamadosListView.vue'),
+          meta: { titulo: 'Chamados' },
+        },
+        {
+          path: 'chamados/novo',
+          name: 'chamado-novo',
+          component: () => import('@/views/ChamadoFormView.vue'),
+          meta: { titulo: 'Novo chamado' },
+        },
+        {
+          path: 'chamados/:id(\\d+)',
+          name: 'chamado-detalhe',
+          component: () => import('@/views/ChamadoDetailView.vue'),
+          props: true,
+          meta: { titulo: 'Chamado' },
+        },
+        {
+          path: 'chamados/:id(\\d+)/editar',
+          name: 'chamado-editar',
+          component: () => import('@/views/ChamadoFormView.vue'),
+          props: true,
+          meta: { titulo: 'Editar chamado' },
+        },
+        {
+          path: 'admin',
+          component: () => import('@/views/admin/AdminView.vue'),
+          meta: { papeis: ['ADMIN'], titulo: 'Configurações' },
+          children: [
+            { path: '', redirect: { name: 'admin-categorias' } },
+            {
+              path: 'categorias',
+              name: 'admin-categorias',
+              component: () => import('@/views/admin/CategoriasAdminView.vue'),
+            },
+            {
+              path: 'usuarios',
+              name: 'admin-usuarios',
+              component: () => import('@/views/admin/UsuariosAdminView.vue'),
+            },
+          ],
+        },
+      ],
     },
     {
       path: '/',
-      name: 'chamados',
-      component: () => import('../views/ChamadosListView.vue'),
-      meta: { requerAuth: true },
-    },
-    {
-      path: '/chamados/novo',
-      name: 'chamado-novo',
-      component: () => import('../views/ChamadoFormView.vue'),
-      meta: { requerAuth: true },
-    },
-    {
-      path: '/chamados/:id',
-      name: 'chamado-detalhe',
-      component: () => import('../views/ChamadoDetailView.vue'),
-      meta: { requerAuth: true },
-    },
-    {
-      path: '/chamados/:id/editar',
-      name: 'chamado-editar',
-      component: () => import('../views/ChamadoFormView.vue'),
-      meta: { requerAuth: true },
-    },
-    {
-      path: '/admin',
-      component: () => import('../views/admin/AdminView.vue'),
-      meta: { requerAuth: true, papeis: ['ADMIN'] },
+      component: LayoutAutenticacao,
+      meta: { somenteVisitante: true },
       children: [
-        { path: '', redirect: { name: 'admin-categorias' } },
         {
-          path: 'categorias',
-          name: 'admin-categorias',
-          component: () => import('../views/admin/CategoriasAdminView.vue'),
+          path: 'login',
+          name: 'login',
+          component: () => import('@/views/LoginView.vue'),
+          meta: { titulo: 'Entrar' },
         },
         {
-          path: 'usuarios',
-          name: 'admin-usuarios',
-          component: () => import('../views/admin/UsuariosAdminView.vue'),
+          path: 'registrar',
+          name: 'registrar',
+          component: () => import('@/views/RegistroView.vue'),
+          meta: { titulo: 'Criar conta' },
         },
       ],
+    },
+    {
+      path: '/:caminho(.*)*',
+      name: 'nao-encontrado',
+      component: () => import('@/views/NaoEncontradoView.vue'),
+      meta: { titulo: 'Página não encontrada' },
     },
   ],
 })
@@ -58,17 +90,17 @@ router.beforeEach(async (to) => {
   const auth = useAuthStore()
 
   if (!auth.estaAutenticado) {
-    return to.meta.requerAuth ? { name: 'login' } : true
+    return to.meta.requerAuth ? { name: 'login', query: { redirecionar: to.fullPath } } : true
   }
-  if (to.name === 'login') {
+  if (to.meta.somenteVisitante) {
     return { name: 'chamados' }
   }
 
   if (!auth.usuario) {
     try {
-      await auth.carregarUsuarioAtual()
+      await auth.conferirSessao()
     } catch {
-      auth.logout()
+      auth.sair()
       return { name: 'login' }
     }
   }
@@ -78,6 +110,10 @@ router.beforeEach(async (to) => {
   if (to.meta.papeis && (!papel || !to.meta.papeis.includes(papel))) {
     return { name: 'chamados' }
   }
+})
+
+router.afterEach((to) => {
+  document.title = to.meta.titulo ? `${to.meta.titulo} · Central de Chamados` : 'Central de Chamados'
 })
 
 export default router

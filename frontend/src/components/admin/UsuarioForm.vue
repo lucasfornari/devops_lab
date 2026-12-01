@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import Button from 'primevue/button'
+import InputText from 'primevue/inputtext'
+import Select from 'primevue/select'
 import type { NovoUsuario, Papel, Usuario } from '@/types'
 import CampoSenha from '@/components/CampoSenha.vue'
-import { ROTULOS_PAPEL } from '@/utils/rotulos'
+import { opcoesDe, ROTULOS_PAPEL } from '@/utils/rotulos'
 
 const props = defineProps<{ usuario: Usuario | null; salvando: boolean }>()
 const emit = defineEmits<{ salvar: [dados: NovoUsuario]; cancelar: [] }>()
@@ -11,6 +14,8 @@ const nome = ref('')
 const email = ref('')
 const senha = ref('')
 const papel = ref<Papel>('USUARIO')
+
+const opcoesPapel = opcoesDe(ROTULOS_PAPEL)
 
 watch(
   () => props.usuario,
@@ -29,40 +34,36 @@ function enviar() {
 </script>
 
 <template>
-  <form class="row g-3" @submit.prevent="enviar">
-    <div class="col-12 col-md-6">
-      <label for="usuario-nome" class="form-label small fw-semibold">Nome</label>
-      <input id="usuario-nome" v-model="nome" type="text" required maxlength="120" class="form-control rounded-3" />
+  <form class="grid md:grid-cols-2 gap-4" @submit.prevent="enviar">
+    <div class="flex flex-col gap-2">
+      <label for="usuario-nome" class="font-medium">Nome</label>
+      <InputText id="usuario-nome" v-model="nome" required maxlength="120" fluid />
     </div>
-    <div class="col-12 col-md-6">
-      <label for="usuario-email" class="form-label small fw-semibold">Email</label>
-      <input id="usuario-email" v-model="email" type="email" required maxlength="160" class="form-control rounded-3" />
+    <div class="flex flex-col gap-2">
+      <label for="usuario-email" class="font-medium">E-mail</label>
+      <InputText id="usuario-email" v-model="email" type="email" required maxlength="160" fluid />
     </div>
-    <div class="col-12 col-md-6">
-      <label for="usuario-senha" class="form-label small fw-semibold">Senha</label>
-      <div class="input-group" style="--bs-border-radius: var(--bs-border-radius-lg)">
-        <CampoSenha
-          id="usuario-senha"
-          v-model="senha"
-          :required="!usuario"
-          minlength="6"
-          maxlength="72"
-          :placeholder="usuario ? 'Deixe em branco para manter' : 'Mínimo de 6 caracteres'"
-          autocomplete="new-password"
-        />
-      </div>
+    <div class="flex flex-col gap-2">
+      <label for="usuario-senha" class="font-medium">Senha</label>
+      <CampoSenha
+        id="usuario-senha"
+        v-model="senha"
+        :required="!usuario"
+        minlength="6"
+        maxlength="72"
+        :placeholder="usuario ? 'Deixe em branco para manter' : 'Mínimo de 6 caracteres'"
+        autocomplete="new-password"
+      />
     </div>
-    <div class="col-12 col-md-6">
-      <label for="usuario-papel" class="form-label small fw-semibold">Papel</label>
-      <select id="usuario-papel" v-model="papel" class="form-select rounded-3">
-        <option v-for="(rotulo, valor) in ROTULOS_PAPEL" :key="valor" :value="valor">{{ rotulo }}</option>
-      </select>
+    <div class="flex flex-col gap-2">
+      <label for="usuario-papel" class="font-medium">Papel</label>
+      <Select v-model="papel" label-id="usuario-papel" :options="opcoesPapel" option-label="rotulo" option-value="valor" fluid />
     </div>
-    <div class="col-12 d-flex justify-content-end gap-2">
-      <button type="button" class="btn btn-light rounded-pill px-4" @click="emit('cancelar')">Cancelar</button>
-      <button type="submit" class="btn btn-primary rounded-pill px-4" :disabled="salvando">
-        <i class="bi bi-check-lg me-1"></i>{{ usuario ? 'Salvar alterações' : 'Criar usuário' }}
-      </button>
+    <div class="md:col-span-2 flex justify-end gap-2 pt-2">
+      <Button severity="secondary" variant="text" rounded @click="emit('cancelar')">Cancelar</Button>
+      <Button type="submit" rounded :disabled="salvando">
+        <i class="pi pi-check"></i>{{ usuario ? 'Salvar alterações' : 'Criar usuário' }}
+      </Button>
     </div>
   </form>
 </template>

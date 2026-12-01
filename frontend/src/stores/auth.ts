@@ -1,41 +1,37 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api } from '@/services/api'
 import { definirToken, limparToken, obterToken } from '@/services/token'
 import type { AuthResposta, Usuario } from '@/types'
 import { ehEquipeSuporte as verificarEquipeSuporte } from '@/utils/permissoes'
 
 export const useAuthStore = defineStore('auth', () => {
-  const token = ref<string | null>(obterToken())
+  const token = ref(obterToken() ?? '')
   const usuario = ref<Usuario | null>(null)
 
   const estaAutenticado = computed(() => !!token.value)
   const ehAdmin = computed(() => usuario.value?.papel === 'ADMIN')
   const ehEquipeSuporte = computed(() => verificarEquipeSuporte(usuario.value))
 
-  function aplicarSessao(resposta: AuthResposta) {
-    token.value = resposta.token
-    usuario.value = resposta.usuario
-    definirToken(resposta.token)
+  function iniciarSessao(dados: AuthResposta) {
+    token.value = dados.accessToken
+    usuario.value = dados.usuario
+    definirToken(dados.accessToken)
   }
 
-  async function login(email: string, senha: string) {
-    const resposta = await api.post<AuthResposta>('/auth/login', { email, senha })
-    aplicarSessao(resposta)
+  async function conferirSessao() {
+    const r = await fetch('/api/auth/me', {
+      headers: { Authorization: `Bearer ${token.value}` },
+    })
+    if (r.status === 401) {
+      sair()
+      throw new Error('Sessão inválida.')
+    }
+    if (!r.ok) throw new Error('Falha ao consultar sessão.')
+    usuario.value = await r.json()
   }
 
-  async function registrar(nome: string, email: string, senha: string) {
-    const resposta = await api.post<AuthResposta>('/auth/registrar', { nome, email, senha })
-    aplicarSessao(resposta)
-  }
-
-  async function carregarUsuarioAtual() {
-    if (!token.value) return
-    usuario.value = await api.get<Usuario>('/usuarios/me')
-  }
-
-  function logout() {
-    token.value = null
+  function sair() {
+    token.value = ''
     usuario.value = null
     limparToken()
   }
@@ -46,9 +42,8 @@ export const useAuthStore = defineStore('auth', () => {
     estaAutenticado,
     ehAdmin,
     ehEquipeSuporte,
-    login,
-    registrar,
-    logout,
-    carregarUsuarioAtual,
+    iniciarSessao,
+    conferirSessao,
+    sair,
   }
 })
