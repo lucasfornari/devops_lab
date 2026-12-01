@@ -52,9 +52,10 @@ sem token ou com token adulterado/expirado a resposta é **401**; com papel sem
 permissão, **403**. A expiração vem de `JWT_EXPIRACAO` (padrão `8h`). Todo usuário novo é
 criado com o papel `USUARIO`. O primeiro `ADMIN` é criado pelo seed
 (`backend/prisma/seed.ts`) a partir de `ADMIN_EMAIL`/`ADMIN_SENHA` — em dev e
-no k8s local: `admin@local.dev` / `admin123`. Promover outros usuários a
-`AGENTE`/`ADMIN` ainda é feito direto no banco
-(`UPDATE usuarios SET papel = 'AGENTE' WHERE id = ...`).
+no k8s local: `admin@local.dev` / `admin123`. Os papéis dos outros usuários
+são definidos pelo ADMIN em **Administração → Usuários** (ele não pode mudar o
+próprio papel nem excluir a própria conta, então o sistema nunca fica sem
+administrador).
 
 Documentação da API (Swagger): `http://localhost:8080/api/docs`.
 
@@ -62,7 +63,35 @@ Documentação da API (Swagger): `http://localhost:8080/api/docs`.
 |---|---|
 | `USUARIO` | Abrir chamados, ver/comentar apenas os próprios chamados |
 | `AGENTE` | Ver e comentar todos os chamados, mudar status, definir responsável |
-| `ADMIN` | Tudo que `AGENTE` faz, além de listar usuários e criar categorias |
+| `ADMIN` | Tudo que `AGENTE` faz, além do dashboard, da auditoria e do cadastro de usuários, categorias, prioridades e tipos |
+
+### Administração (só `ADMIN`)
+
+- **Dashboard** (`GET /api/dashboard`): indicadores (pendentes, sem
+  responsável, críticos, tempo médio de resolução, taxa de resolução) e
+  gráficos por dia, status, prioridade, categoria e tipo (PrimeVue Chart +
+  Chart.js), carga da equipe e chamados recentes.
+- **Personalização**: categorias e tipos de chamado têm nome, cor e ícone
+  (PrimeIcons); prioridades têm nome, cor, **nível** (ordena a fila por
+  urgência) e uma marcada como **padrão** (usada quando o chamado é aberto sem
+  prioridade). Não dá para excluir a prioridade padrão nem uma prioridade em
+  uso; excluir um tipo/categoria deixa os chamados sem tipo/categoria.
+- **Auditoria** (`GET /api/auditoria`, paginada e filtrável): toda requisição
+  `POST`/`PATCH`/`DELETE` vira um registro (interceptor global), além de
+  login, login com falha, cadastro e **acesso negado** (401/403 dos guards e
+  tentativas de abrir chamado de outro usuário — IDOR, que a API responde com
+  404 para não revelar que o chamado existe). Cada registro guarda usuário,
+  ação, entidade/id, resultado, status HTTP, IP, user-agent e o corpo enviado
+  **sem** campos sensíveis (`senha`, `token`, `secret`, `authorization` são
+  removidos antes de gravar).
+
+### Fila de chamados
+
+`GET /api/chamados` é paginado (`pagina`, `tamanho` até 100) e devolve
+`{ itens, total, pagina, tamanho, porStatus }`. Filtros: `status`, `busca`,
+`atribuicao`, `prioridades` (ids separados por vírgula), `tipoId`,
+`categoriaId` e `ordenar` (`RECENTES` | `PRIORIDADE`). No front, os filtros
+extras ficam no botão discreto de filtro ao lado da busca.
 
 ## Estrutura de pastas
 
@@ -84,11 +113,11 @@ projeto/
 │   ├── Dockerfile           # Multi-stage: dev (ts-node), build e prod (compilado)
 │   ├── docker-entrypoint.sh # Monta DATABASE_URL se necessário, roda `prisma migrate deploy` e o seed antes de subir
 │   ├── prisma/
-│   │   ├── schema.prisma    # Modelos Usuario, Categoria, Chamado, Comentario
-│   │   ├── seed.ts          # Categorias padrão + primeiro ADMIN (idempotente)
+│   │   ├── schema.prisma    # Usuario, Categoria, Prioridade, TipoChamado, Chamado, Comentario, LogAuditoria
+│   │   ├── seed.ts          # Categorias, prioridades e tipos padrão + primeiro ADMIN (idempotente)
 │   │   └── migrations/      # Histórico de migrations (gerado via `prisma migrate dev`)
 │   └── src/
-│       ├── modules/         # autenticacao/, usuarios/, categorias/, chamados/ — controller/service/DTO (+ *.spec.ts)
+│       ├── modules/         # autenticacao/, usuarios/, categorias/, prioridades/, tipos/, chamados/, dashboard/, auditoria/
 │       ├── shared/          # PrismaService, filtro global de erros e validação das variáveis de ambiente
 │       ├── app.module.ts
 │       └── main.ts          # bootstrap + Swagger em /api/docs

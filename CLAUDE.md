@@ -85,13 +85,14 @@ GitHub Release ao enviar uma tag `vX.Y.Z` e `mensagem-push.yml` só ecoa o push
 
 ### Backend — módulos por domínio, não por camada técnica
 
-`backend/src/modules/{autenticacao,usuarios,categorias,chamados}/`, cada um com
+`backend/src/modules/{autenticacao,usuarios,categorias,prioridades,tipos,chamados,dashboard,auditoria}/`, cada um com
 `*.module.ts` → `*.controller.ts` → `*.service.ts` e `dto/` para validação de
 entrada. Regras transversais ficam em `backend/src/shared/`: `PrismaService`
 (única instância do client do banco, via DI), `validarVariaveisDeAmbiente` (o boot falha se
-faltar `DATABASE_URL`/`JWT_SECRET`) e `FiltroDeErros` (converte exceções do Nest e
-erros conhecidos do Prisma — `P2025`/`P2002` — em respostas
-`{ status: 'error', message }`).
+faltar `DATABASE_URL`/`JWT_SECRET`), `validacao/campos-visuais.ts` (`@IsCor`/`@IsIcone`)
+e `FiltroDeErros` (registrado como `APP_FILTER`, com DI; converte exceções do Nest e
+erros conhecidos do Prisma — `P2025`/`P2002`/`P2003` — em respostas
+`{ status: 'error', message }` e registra 401/403 na auditoria).
 `main.ts` chama `enableShutdownHooks()` (graceful shutdown no SIGTERM do k8s) e
 as imagens de produção têm `HEALTHCHECK` em `/api/health`.
 
@@ -109,7 +110,35 @@ de escopo dos chamados vive em `chamados.service.ts`: `USUARIO` só vê/comenta
 os próprios chamados (filtro por `solicitanteId`); `AGENTE`/`ADMIN` veem
 todos, e só eles podem mudar `status`/`responsavel`. O primeiro `ADMIN` vem do
 seed (`prisma/seed.ts`, rodado pelo entrypoint a cada boot, idempotente);
-promover outros usuários ainda é feito direto no banco.
+o ADMIN define os papéis dos outros em Administração → Usuários, mas não pode
+mudar o próprio papel nem se excluir (regra no `usuarios.service.ts`; a UI só
+trava o campo).
+
+### Auditoria
+
+`AuditoriaModule` é `@Global` e exporta `AuditoriaService.registrar(...)`
+(nunca lança: falha ao gravar vai só para o console). O `AuditoriaInterceptor`
+(`APP_INTERCEPTOR`) registra todo `POST`/`PATCH`/`PUT`/`DELETE` — a ação vem do
+método, a entidade do caminho da rota, `login`/`registrar` viram
+`LOGIN`/`LOGIN_FALHOU`/`REGISTRO` — e marca `req.auditado` em erro para o
+filtro não duplicar. IP e user-agent vêm de um `AsyncLocalStorage`
+(`contexto-requisicao.ts`, middleware em `main.ts`, com `trust proxy` só para
+redes privadas). `removerCamposSensiveis` tira chaves com
+`senha|password|token|secret|authorization` de qualquer `detalhes`. Tentativa de
+abrir chamado alheio (`buscarOuFalhar`) gera `ACESSO_NEGADO` e responde 404.
+Rota nova que muda dado já é auditada sem fazer nada; para uma descrição
+melhor, adicione o recurso em `NOMES_ENTIDADE` no interceptor e em
+`ROTULOS_ENTIDADE` no front.
+
+### Chamados, prioridades e tipos
+
+Prioridade e tipo são tabelas (`Prioridade` com `nivel` e `padrao`,
+`TipoChamado` com `cor`/`icone`), não enums: o chamado guarda `prioridadeId`
+(obrigatório; sem valor usa a padrão via `PrioridadesService.idPadrao()`) e
+`tipoId` (opcional, `SET NULL` ao excluir). `resolvidoEm` é preenchido quando o
+status vira `RESOLVIDO`/`FECHADO` e limpo ao reabrir (base do tempo médio do
+dashboard). `GET /chamados` é paginado e devolve `porStatus` calculado com os
+mesmos filtros exceto `status` (os cards de resumo da fila usam isso).
 
 Swagger em `/api/docs`. Os DTOs de entrada têm `@ApiProperty` e as respostas
 são descritas por classes `*-resposta.dto.ts`; o front gera `src/types/api.d.ts`
@@ -199,10 +228,16 @@ com sair), `layout/AppMenu.vue` (seções do menu lateral por papel, usado tamb�
 no `Drawer` do celular), `LoginForm.vue`/`RegistroForm.vue`, `ChamadoCard.vue`
 (`RouterLink` com faixa lateral da cor da prioridade), `ChamadosFiltros.vue`,
 `PainelAtendimento.vue` (status/responsável, só `AGENTE`/`ADMIN`),
-`ComentarioForm.vue` (v-model + evento `enviar`), `CampoSenha.vue` (`Password`
+`ComentarioForm.vue` (v-model + evento `enviar`), `EtiquetaCor.vue` (pílula com a
+cor/ícone vindos do banco — `PriorityBadge` usa ela), `CampoSenha.vue` (`Password`
 com `toggleMask`), `AvatarIniciais.vue`, `StatusBadge.vue`/`PriorityBadge.vue`
-(`Tag`) e `AlertError.vue` (`Message`). Admin usa `DataTable` (categorias e
-usuários) e `Dialog` (formulário de usuário).
+(`Tag`) e `AlertError.vue` (`Message`). Admin (`views/admin/`, abas em `AdminView`): `DashboardView` (Chart do PrimeVue,
+exige `chart.js`), `AuditoriaView` (`DataTable` `lazy` paginado no servidor),
+`PrioridadesAdminView`, `UsuariosAdminView` e categorias/tipos, que usam o
+mesmo `components/admin/CadastroVisualAdmin.vue` (com `SeletorCor`/`SeletorIcone`).
+`ChamadosFiltros.vue` tem o botão discreto de filtro (`Popover` com
+prioridades, tipo, categoria e ordenação). A diretiva `v-tooltip` é registrada
+em `main.ts`.
 
 ### `k8s/`
 

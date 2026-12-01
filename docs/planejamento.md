@@ -30,7 +30,10 @@ a resolução.
 
 Diferenciais:
 
-- fila com resumo por status e filtros ("sem responsável", "meus atendimentos");
+- fila paginada com resumo por status e filtros ("sem responsável", "meus
+  atendimentos", prioridade, tipo, categoria, ordenar por urgência);
+- prioridades, tipos e categorias personalizáveis (cor, ícone, nível);
+- dashboard gerencial e trilha de auditoria completa para o administrador;
 - permissões por papel (`USUARIO`, `AGENTE`, `ADMIN`) validadas no backend;
 - roda em containers e escala horizontalmente no Kubernetes (HPA), com
   Ingress na frente dos Services.
@@ -94,7 +97,11 @@ Diferenciais:
 | RF08 | Definir ou assumir o responsável de um chamado (`AGENTE`/`ADMIN`) |
 | RF09 | Editar e excluir chamado (solicitante enquanto "Aberto"; suporte/admin) |
 | RF10 | Cadastrar, editar e excluir categorias (`ADMIN`) |
-| RF11 | Cadastrar, editar, excluir usuários e definir papéis (`ADMIN`) |
+| RF11 | Cadastrar, editar, excluir usuários e definir papéis (`ADMIN`), sem alterar o próprio papel |
+| RF12 | Personalizar prioridades (nome, cor, nível, padrão) e tipos de chamado (nome, cor, ícone) (`ADMIN`) |
+| RF13 | Filtrar a fila por prioridade, tipo e categoria e ordenar por urgência; lista paginada |
+| RF14 | Dashboard com indicadores e gráficos dos chamados (`ADMIN`) |
+| RF15 | Registrar em auditoria logins, falhas de login, cadastros, criações, alterações, exclusões e acessos negados, consultável só pelo `ADMIN` |
 
 ## 7. Requisitos não funcionais
 
@@ -107,6 +114,9 @@ Diferenciais:
 | RNF05 | A aplicação deverá rodar em containers e escalar horizontalmente (HPA no Kubernetes) |
 | RNF06 | As páginas principais deverão carregar em até 3 segundos |
 | RNF07 | Toda alteração deverá passar por CI (testes, type-check, lint e build) antes do merge |
+| RNF08 | Logs de auditoria nunca deverão conter senhas ou tokens |
+| RNF09 | O acesso a chamados de outros usuários deverá responder 404 (proteção contra IDOR) e ficar registrado |
+| RNF10 | Listagens deverão ser paginadas no servidor (máx. 100 itens por página) |
 
 ## 8. MVP
 
@@ -124,7 +134,7 @@ Diferenciais:
 - anexos (prints, arquivos) nos chamados;
 - notificações por e-mail;
 - SLA com prazo e alerta de atraso;
-- relatórios e dashboards gerenciais;
+- exportação de relatórios (PDF/CSV);
 - avaliação do atendimento pelo solicitante;
 - refresh token com cookie HttpOnly;
 - atualização em tempo real (WebSocket).
@@ -146,7 +156,8 @@ Diferenciais:
 | 11 | Refresh token em cookie HttpOnly | Could Have |
 | 12 | Anexos nos chamados | Could Have |
 | 13 | Notificações por e-mail | Could Have |
-| 14 | SLA e relatórios gerenciais | Won't Have Now |
+| 14 | Dashboard, auditoria e personalização (prioridades/tipos) | Should Have (entregue) |
+| 16 | SLA e exportação de relatórios | Won't Have Now |
 | 15 | Atualização em tempo real (WebSocket) | Won't Have Now |
 
 ## 10. Arquitetura
