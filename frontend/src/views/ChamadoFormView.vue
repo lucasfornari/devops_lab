@@ -9,9 +9,10 @@ import Textarea from 'primevue/textarea'
 import { useToast } from 'primevue/usetoast'
 import { listarCategorias } from '@/services/categorias'
 import { atualizarChamado, buscarChamado, criarChamado } from '@/services/chamados'
-import type { Categoria, PrioridadeChamado } from '@/types'
+import { listarPrioridades } from '@/services/prioridades'
+import { listarTipos } from '@/services/tipos'
+import type { Categoria, Prioridade, TipoChamado } from '@/types'
 import { mensagemDeErro } from '@/utils/erros'
-import { opcoesDe, ROTULOS_PRIORIDADE } from '@/utils/rotulos'
 import AlertError from '@/components/AlertError.vue'
 
 const props = defineProps<{ id?: string }>()
@@ -26,28 +27,35 @@ const destinoAoSair = computed(() =>
 const titulo = ref('')
 const descricao = ref('')
 const categoriaId = ref<number | null>(null)
-const prioridade = ref<PrioridadeChamado>('MEDIA')
+const prioridadeId = ref<number | null>(null)
+const tipoId = ref<number | null>(null)
 const categorias = ref<Categoria[]>([])
+const prioridades = ref<Prioridade[]>([])
+const tipos = ref<TipoChamado[]>([])
 const enviando = ref(false)
 const erro = ref('')
-
-const opcoesPrioridade = opcoesDe(ROTULOS_PRIORIDADE)
 
 async function preencherComChamado(id: number) {
   const chamado = await buscarChamado(id)
   titulo.value = chamado.titulo
   descricao.value = chamado.descricao
-  prioridade.value = chamado.prioridade
+  prioridadeId.value = chamado.prioridade.id
+  tipoId.value = chamado.tipo?.id ?? null
   categoriaId.value = chamado.categoria?.id ?? null
 }
 
 onMounted(async () => {
   try {
-    const [lista] = await Promise.all([
+    const [listaCategorias, listaPrioridades, listaTipos] = await Promise.all([
       listarCategorias(),
+      listarPrioridades(),
+      listarTipos(),
       idEdicao.value ? preencherComChamado(idEdicao.value) : undefined,
     ])
-    categorias.value = lista
+    categorias.value = listaCategorias
+    prioridades.value = listaPrioridades
+    tipos.value = listaTipos
+    prioridadeId.value ??= listaPrioridades.find((p) => p.padrao)?.id ?? null
   } catch (e) {
     erro.value = mensagemDeErro(e, 'não foi possível carregar o formulário')
   }
@@ -57,12 +65,16 @@ async function salvar() {
   const dados = {
     titulo: titulo.value,
     descricao: descricao.value,
-    prioridade: prioridade.value,
+    prioridadeId: prioridadeId.value ?? undefined,
   }
 
   const chamado = idEdicao.value
-    ? await atualizarChamado(idEdicao.value, { ...dados, categoriaId: categoriaId.value })
-    : await criarChamado({ ...dados, categoriaId: categoriaId.value ?? undefined })
+    ? await atualizarChamado(idEdicao.value, { ...dados, categoriaId: categoriaId.value, tipoId: tipoId.value })
+    : await criarChamado({
+        ...dados,
+        categoriaId: categoriaId.value ?? undefined,
+        tipoId: tipoId.value ?? undefined,
+      })
   toast.add({ severity: 'success', summary: idEdicao.value ? 'Chamado atualizado' : 'Chamado criado', life: 3000 })
   router.push({ name: 'chamado-detalhe', params: { id: chamado.id } })
 }
@@ -124,18 +136,42 @@ async function enviar() {
         />
       </div>
 
+      <div class="flex flex-col gap-2">
+        <span id="rotulo-prioridade" class="font-medium">Prioridade</span>
+        <SelectButton
+          v-model="prioridadeId"
+          :options="prioridades"
+          option-label="nome"
+          option-value="id"
+          :allow-empty="false"
+          aria-labelledby="rotulo-prioridade"
+          fluid
+        >
+          <template #option="{ option }">
+            <span class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: option.cor }"></span>{{ option.nome }}
+            </span>
+          </template>
+        </SelectButton>
+      </div>
+
       <div class="grid md:grid-cols-2 gap-6">
-        <div class="flex flex-col gap-2">
-          <span id="rotulo-prioridade" class="font-medium">Prioridade</span>
-          <SelectButton
-            v-model="prioridade"
-            :options="opcoesPrioridade"
-            option-label="rotulo"
-            option-value="valor"
-            :allow-empty="false"
-            aria-labelledby="rotulo-prioridade"
+        <div v-if="tipos.length > 0" class="flex flex-col gap-2">
+          <label for="tipo" class="font-medium">Tipo</label>
+          <Select
+            v-model="tipoId"
+            label-id="tipo"
+            :options="tipos"
+            option-label="nome"
+            option-value="id"
+            placeholder="Sem tipo"
+            show-clear
             fluid
-          />
+          >
+            <template #option="{ option }">
+              <span class="flex items-center gap-2"><i class="pi" :class="option.icone" :style="{ color: option.cor }"></i>{{ option.nome }}</span>
+            </template>
+          </Select>
         </div>
 
         <div v-if="categorias.length > 0" class="flex flex-col gap-2">
@@ -149,7 +185,11 @@ async function enviar() {
             placeholder="Sem categoria"
             show-clear
             fluid
-          />
+          >
+            <template #option="{ option }">
+              <span class="flex items-center gap-2"><i class="pi" :class="option.icone" :style="{ color: option.cor }"></i>{{ option.nome }}</span>
+            </template>
+          </Select>
         </div>
       </div>
 

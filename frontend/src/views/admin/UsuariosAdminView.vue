@@ -172,7 +172,13 @@ watch(papel, carregar, { immediate: true })
       class="w-full max-w-2xl mx-4"
       @hide="fecharFormulario"
     >
-      <UsuarioForm :usuario="emEdicao" :salvando="salvando" @salvar="salvar" @cancelar="fecharFormulario" />
+      <UsuarioForm
+        :usuario="emEdicao"
+        :salvando="salvando"
+        :eh-voce-mesmo="!!emEdicao && emEdicao.id === auth.usuario?.id"
+        @salvar="salvar"
+        @cancelar="fecharFormulario"
+      />
     </Dialog>
   </div>
 </template>

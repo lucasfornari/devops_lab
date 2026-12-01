@@ -7,7 +7,7 @@ import type { NovoUsuario, Papel, Usuario } from '@/types'
 import CampoSenha from '@/components/CampoSenha.vue'
 import { opcoesDe, ROTULOS_PAPEL } from '@/utils/rotulos'
 
-const props = defineProps<{ usuario: Usuario | null; salvando: boolean }>()
+const props = defineProps<{ usuario: Usuario | null; salvando: boolean; ehVoceMesmo?: boolean }>()
 const emit = defineEmits<{ salvar: [dados: NovoUsuario]; cancelar: [] }>()
 
 const nome = ref('')
@@ -57,7 +57,18 @@ function enviar() {
     </div>
     <div class="flex flex-col gap-2">
       <label for="usuario-papel" class="font-medium">Papel</label>
-      <Select v-model="papel" label-id="usuario-papel" :options="opcoesPapel" option-label="rotulo" option-value="valor" fluid />
+      <Select
+        v-model="papel"
+        label-id="usuario-papel"
+        :options="opcoesPapel"
+        option-label="rotulo"
+        option-value="valor"
+        :disabled="ehVoceMesmo"
+        fluid
+      />
+      <small v-if="ehVoceMesmo" class="text-muted-color">
+        <i class="pi pi-lock !text-xs mr-1"></i>Você não pode alterar o seu próprio papel.
+      </small>
     </div>
     <div class="md:col-span-2 flex justify-end gap-2 pt-2">
       <Button severity="secondary" variant="text" rounded @click="emit('cancelar')">Cancelar</Button>

@@ -41,18 +41,44 @@ const router = createRouter({
         {
           path: 'admin',
           component: () => import('@/views/admin/AdminView.vue'),
-          meta: { papeis: ['ADMIN'], titulo: 'Configurações' },
+          meta: { papeis: ['ADMIN'], titulo: 'Administração' },
           children: [
-            { path: '', redirect: { name: 'admin-categorias' } },
+            { path: '', redirect: { name: 'admin-dashboard' } },
+            {
+              path: 'dashboard',
+              name: 'admin-dashboard',
+              component: () => import('@/views/admin/DashboardView.vue'),
+              meta: { titulo: 'Dashboard' },
+            },
             {
               path: 'categorias',
               name: 'admin-categorias',
               component: () => import('@/views/admin/CategoriasAdminView.vue'),
+              meta: { titulo: 'Categorias' },
+            },
+            {
+              path: 'prioridades',
+              name: 'admin-prioridades',
+              component: () => import('@/views/admin/PrioridadesAdminView.vue'),
+              meta: { titulo: 'Prioridades' },
+            },
+            {
+              path: 'tipos',
+              name: 'admin-tipos',
+              component: () => import('@/views/admin/TiposAdminView.vue'),
+              meta: { titulo: 'Tipos de chamado' },
             },
             {
               path: 'usuarios',
               name: 'admin-usuarios',
               component: () => import('@/views/admin/UsuariosAdminView.vue'),
+              meta: { titulo: 'Usuários' },
+            },
+            {
+              path: 'auditoria',
+              name: 'admin-auditoria',
+              component: () => import('@/views/admin/AuditoriaView.vue'),
+              meta: { titulo: 'Auditoria' },
             },
           ],
         },

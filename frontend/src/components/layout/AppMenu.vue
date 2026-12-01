@@ -29,8 +29,12 @@ const secoes = computed(() => {
     lista.push({
       titulo: 'Administração',
       itens: [
+        { rotulo: 'Dashboard', icone: 'pi pi-chart-bar', rota: { name: 'admin-dashboard' } },
         { rotulo: 'Categorias', icone: 'pi pi-tags', rota: { name: 'admin-categorias' } },
+        { rotulo: 'Prioridades', icone: 'pi pi-flag', rota: { name: 'admin-prioridades' } },
+        { rotulo: 'Tipos de chamado', icone: 'pi pi-th-large', rota: { name: 'admin-tipos' } },
         { rotulo: 'Usuários', icone: 'pi pi-users', rota: { name: 'admin-usuarios' } },
+        { rotulo: 'Auditoria', icone: 'pi pi-history', rota: { name: 'admin-auditoria' } },
       ],
     })
   }

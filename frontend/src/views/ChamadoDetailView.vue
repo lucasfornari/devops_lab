@@ -12,6 +12,7 @@ import { mensagemDeErro } from '@/utils/erros'
 import { podeEditarChamado, podeExcluirChamado } from '@/utils/permissoes'
 import AlertError from '@/components/AlertError.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import EtiquetaCor from '@/components/EtiquetaCor.vue'
 import PriorityBadge from '@/components/PriorityBadge.vue'
 import ComentarioForm from '@/components/ComentarioForm.vue'
 import AvatarIniciais from '@/components/AvatarIniciais.vue'
@@ -131,9 +132,10 @@ onMounted(carregar)
           #{{ chamado.id }} · aberto em {{ new Date(chamado.criadoEm).toLocaleString('pt-BR') }}
         </span>
         <h1 class="text-2xl font-bold mt-1 mb-3">{{ chamado.titulo }}</h1>
-        <div class="flex gap-1 mb-6">
+        <div class="flex flex-wrap items-center gap-1 mb-6">
           <StatusBadge :status="chamado.status" />
           <PriorityBadge :prioridade="chamado.prioridade" />
+          <EtiquetaCor v-if="chamado.tipo" :nome="chamado.tipo.nome" :cor="chamado.tipo.cor" :icone="chamado.tipo.icone" />
         </div>
         <p class="whitespace-pre-wrap leading-relaxed">{{ chamado.descricao }}</p>
       </section>
@@ -191,7 +193,19 @@ onMounted(carregar)
           </div>
           <div>
             <dt class="text-muted-color mb-1">Categoria</dt>
-            <dd><i class="pi pi-tag !text-xs mr-1"></i>{{ chamado.categoria?.nome ?? 'Sem categoria' }}</dd>
+            <dd>
+              <EtiquetaCor
+                v-if="chamado.categoria"
+                :nome="chamado.categoria.nome"
+                :cor="chamado.categoria.cor"
+                :icone="chamado.categoria.icone"
+              />
+              <span v-else class="italic text-muted-color">Sem categoria</span>
+            </dd>
+          </div>
+          <div v-if="chamado.resolvidoEm">
+            <dt class="text-muted-color mb-1">Resolvido em</dt>
+            <dd><i class="pi pi-check-circle !text-xs mr-1"></i>{{ new Date(chamado.resolvidoEm).toLocaleString('pt-BR') }}</dd>
           </div>
           <div>
             <dt class="text-muted-color mb-1">Última atualização</dt>

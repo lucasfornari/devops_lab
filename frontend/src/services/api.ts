@@ -34,7 +34,7 @@ async function requisitar<T>(caminho: string, opcoes: RequestInit = {}): Promise
   return corpo as T
 }
 
-type Query = Record<string, string | number | undefined>
+type Query = Record<string, string | number | boolean | undefined>
 
 function comQuery(caminho: string, query: Query = {}): string {
   const parametros = new URLSearchParams()

@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auditoria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista os logs de auditoria, paginados e filtrados (ADMIN) */
+        get: operations["AuditoriaController_listar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/registrar": {
         parameters: {
             query?: never;
@@ -140,7 +157,7 @@ export interface paths {
         delete: operations["CategoriasController_excluir"];
         options?: never;
         head?: never;
-        /** Renomeia uma categoria (ADMIN) */
+        /** Altera nome, cor ou ícone de uma categoria (ADMIN) */
         patch: operations["CategoriasController_atualizar"];
         trace?: never;
     };
@@ -151,7 +168,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lista chamados com filtros; USUARIO vê só os próprios */
+        /** Lista chamados paginados, com filtros; USUARIO vê só os próprios */
         get: operations["ChamadosController_listar"];
         put?: never;
         /** Abre um chamado em nome do usuário autenticado */
@@ -232,10 +249,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/prioridades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista as prioridades da menos para a mais urgente */
+        get: operations["PrioridadesController_listar"];
+        put?: never;
+        /** Cria uma prioridade (ADMIN) */
+        post: operations["PrioridadesController_criar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prioridades/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Exclui uma prioridade sem chamados e que não seja a padrão (ADMIN) */
+        delete: operations["PrioridadesController_excluir"];
+        options?: never;
+        head?: never;
+        /** Altera nome, cor, nível ou padrão de uma prioridade (ADMIN) */
+        patch: operations["PrioridadesController_atualizar"];
+        trace?: never;
+    };
+    "/api/tipos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista os tipos de chamado em ordem alfabética */
+        get: operations["TiposController_listar"];
+        put?: never;
+        /** Cria um tipo de chamado (ADMIN) */
+        post: operations["TiposController_criar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tipos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Exclui um tipo; os chamados dele ficam sem tipo (ADMIN) */
+        delete: operations["TiposController_excluir"];
+        options?: never;
+        head?: never;
+        /** Altera nome, cor ou ícone de um tipo de chamado (ADMIN) */
+        patch: operations["TiposController_atualizar"];
+        trace?: never;
+    };
+    "/api/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Indicadores e gráficos dos chamados (ADMIN) */
+        get: operations["DashboardController_consultar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        AcaoAuditoria: "LOGIN" | "LOGIN_FALHOU" | "REGISTRO" | "CRIAR" | "ATUALIZAR" | "EXCLUIR" | "ACESSO_NEGADO";
+        UsuarioResumoDto: {
+            id: number;
+            nome: string;
+            email: string;
+        };
+        LogAuditoriaDto: {
+            id: number;
+            acao: components["schemas"]["AcaoAuditoria"];
+            entidade: string;
+            entidadeId: string | null;
+            descricao: string;
+            sucesso: boolean;
+            status: number | null;
+            detalhes: {
+                [key: string]: unknown;
+            } | null;
+            ip: string | null;
+            userAgent: string | null;
+            usuarioEmail: string | null;
+            usuario: components["schemas"]["UsuarioResumoDto"] | null;
+            /** Format: date-time */
+            criadoEm: string;
+        };
+        PaginaLogsDto: {
+            itens: components["schemas"]["LogAuditoriaDto"][];
+            total: number;
+            pagina: number;
+            tamanho: number;
+        };
         RegistrarDto: {
             nome: string;
             email: string;
@@ -273,24 +410,44 @@ export interface components {
         CategoriaDto: {
             id: number;
             nome: string;
+            cor: string;
+            icone: string;
         };
         SalvarCategoriaDto: {
             nome: string;
+            /**
+             * @description Cor em hexadecimal (#rrggbb)
+             * @example #0ea5e9
+             */
+            cor?: string;
+            /**
+             * @description Nome de um ícone do PrimeIcons
+             * @example pi-tag
+             */
+            icone?: string;
         };
-        /** @enum {string} */
-        PrioridadeChamado: "BAIXA" | "MEDIA" | "ALTA";
         CriarChamadoDto: {
             titulo: string;
             descricao: string;
-            prioridade?: components["schemas"]["PrioridadeChamado"];
+            /** @description Sem valor usa a prioridade padrão */
+            prioridadeId?: number;
+            tipoId?: number;
             categoriaId?: number;
         };
         /** @enum {string} */
         StatusChamado: "ABERTO" | "EM_ANDAMENTO" | "RESOLVIDO" | "FECHADO";
-        UsuarioResumoDto: {
+        PrioridadeDto: {
             id: number;
             nome: string;
-            email: string;
+            cor: string;
+            nivel: number;
+            padrao: boolean;
+        };
+        TipoChamadoDto: {
+            id: number;
+            nome: string;
+            cor: string;
+            icone: string;
         };
         ComentarioDto: {
             id: number;
@@ -304,7 +461,10 @@ export interface components {
             titulo: string;
             descricao: string;
             status: components["schemas"]["StatusChamado"];
-            prioridade: components["schemas"]["PrioridadeChamado"];
+            prioridade: components["schemas"]["PrioridadeDto"];
+            tipo: components["schemas"]["TipoChamadoDto"] | null;
+            /** Format: date-time */
+            resolvidoEm: string | null;
             /** Format: date-time */
             criadoEm: string;
             /** Format: date-time */
@@ -316,12 +476,31 @@ export interface components {
         };
         /** @enum {string} */
         FiltroAtribuicao: "MEUS" | "SEM_RESPONSAVEL";
+        /** @enum {string} */
+        OrdemChamados: "RECENTES" | "PRIORIDADE";
+        ContagemStatusDto: {
+            ABERTO: number;
+            EM_ANDAMENTO: number;
+            RESOLVIDO: number;
+            FECHADO: number;
+        };
+        PaginaChamadosDto: {
+            itens: components["schemas"]["ChamadoDto"][];
+            total: number;
+            pagina: number;
+            tamanho: number;
+            /** @description Totais por status com os demais filtros aplicados (ignora o filtro de status) */
+            porStatus: components["schemas"]["ContagemStatusDto"];
+        };
         AtualizarChamadoDto: {
             titulo?: string;
             descricao?: string;
-            prioridade?: components["schemas"]["PrioridadeChamado"];
+            /** @description Sem valor usa a prioridade padrão */
+            prioridadeId?: number;
             /** @description null remove a categoria */
             categoriaId?: number | null;
+            /** @description null remove o tipo */
+            tipoId?: number | null;
         };
         AtualizarStatusDto: {
             status: components["schemas"]["StatusChamado"];
@@ -331,6 +510,73 @@ export interface components {
         };
         CriarComentarioDto: {
             mensagem: string;
+        };
+        SalvarPrioridadeDto: {
+            nome: string;
+            /**
+             * @description Cor em hexadecimal (#rrggbb)
+             * @example #0ea5e9
+             */
+            cor?: string;
+            /** @description Quanto maior, mais urgente (ordena a fila) */
+            nivel?: number;
+            /** @description Usada quando o chamado é aberto sem prioridade */
+            padrao?: boolean;
+        };
+        SalvarTipoDto: {
+            nome: string;
+            /**
+             * @description Cor em hexadecimal (#rrggbb)
+             * @example #0ea5e9
+             */
+            cor?: string;
+            /**
+             * @description Nome de um ícone do PrimeIcons
+             * @example pi-tag
+             */
+            icone?: string;
+        };
+        ResumoDashboardDto: {
+            total: number;
+            abertos: number;
+            emAndamento: number;
+            resolvidos: number;
+            fechados: number;
+            semResponsavel: number;
+            abertosHoje: number;
+            /** @description Pendentes com a prioridade de maior nível */
+            pendentesCriticos: number;
+            prioridadeCritica: string | null;
+            tempoMedioResolucaoHoras: number | null;
+            /** @description Percentual de chamados resolvidos ou fechados */
+            taxaResolucao: number;
+        };
+        ItemGraficoDto: {
+            rotulo: string;
+            cor: string | null;
+            total: number;
+        };
+        SerieDiaDto: {
+            /** @example 2026-12-01 */
+            dia: string;
+            abertos: number;
+            resolvidos: number;
+        };
+        DesempenhoAtendenteDto: {
+            id: number;
+            nome: string;
+            pendentes: number;
+            resolvidos: number;
+        };
+        DashboardDto: {
+            resumo: components["schemas"]["ResumoDashboardDto"];
+            porStatus: components["schemas"]["ItemGraficoDto"][];
+            porPrioridade: components["schemas"]["ItemGraficoDto"][];
+            porCategoria: components["schemas"]["ItemGraficoDto"][];
+            porTipo: components["schemas"]["ItemGraficoDto"][];
+            porDia: components["schemas"]["SerieDiaDto"][];
+            atendentes: components["schemas"]["DesempenhoAtendenteDto"][];
+            recentes: components["schemas"]["ChamadoDto"][];
         };
     };
     responses: never;
@@ -355,6 +601,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    AuditoriaController_listar: {
+        parameters: {
+            query?: {
+                pagina?: number;
+                tamanho?: number;
+                acao?: components["schemas"]["AcaoAuditoria"];
+                /** @description auth, chamados, usuarios, categorias, prioridades, tipos */
+                entidade?: string;
+                usuarioId?: number;
+                sucesso?: boolean;
+                de?: string;
+                ate?: string;
+                /** @description Texto na descrição, e-mail ou IP */
+                busca?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaLogsDto"];
+                };
             };
         };
     };
@@ -603,12 +880,17 @@ export interface operations {
         parameters: {
             query?: {
                 status?: components["schemas"]["StatusChamado"];
-                prioridade?: components["schemas"]["PrioridadeChamado"];
+                /** @description IDs de prioridade separados por vírgula, ex.: 3,4 */
+                prioridades?: string;
+                tipoId?: number;
                 categoriaId?: number;
                 /** @description Texto buscado no título ou na descrição */
                 busca?: string;
                 /** @description MEUS = sou o responsável; SEM_RESPONSAVEL = ninguém assumiu */
                 atribuicao?: components["schemas"]["FiltroAtribuicao"];
+                pagina?: number;
+                tamanho?: number;
+                ordenar?: components["schemas"]["OrdemChamados"];
             };
             header?: never;
             path?: never;
@@ -621,7 +903,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChamadoDto"][];
+                    "application/json": components["schemas"]["PaginaChamadosDto"];
                 };
             };
         };
@@ -785,6 +1067,200 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChamadoDto"];
+                };
+            };
+        };
+    };
+    PrioridadesController_listar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrioridadeDto"][];
+                };
+            };
+        };
+    };
+    PrioridadesController_criar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalvarPrioridadeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrioridadeDto"];
+                };
+            };
+        };
+    };
+    PrioridadesController_excluir: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PrioridadesController_atualizar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalvarPrioridadeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrioridadeDto"];
+                };
+            };
+        };
+    };
+    TiposController_listar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TipoChamadoDto"][];
+                };
+            };
+        };
+    };
+    TiposController_criar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalvarTipoDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TipoChamadoDto"];
+                };
+            };
+        };
+    };
+    TiposController_excluir: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TiposController_atualizar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalvarTipoDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TipoChamadoDto"];
+                };
+            };
+        };
+    };
+    DashboardController_consultar: {
+        parameters: {
+            query?: {
+                /** @description Período do gráfico diário */
+                dias?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDto"];
                 };
             };
         };
