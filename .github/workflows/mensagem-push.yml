@@ -1,0 +1,11 @@
+name: Mensagem no push
+
+on:
+  push:
+
+jobs:
+  mensagem:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Escrever mensagem
+        run: echo "Push de ${{ github.actor }} na branch ${{ github.ref_name }} (commit ${{ github.sha }})"
