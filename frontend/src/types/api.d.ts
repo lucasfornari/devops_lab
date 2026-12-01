@@ -55,7 +55,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/usuarios/me": {
+    "/api/auth/me": {
         parameters: {
             query?: never;
             header?: never;
@@ -63,7 +63,7 @@ export interface paths {
             cookie?: never;
         };
         /** Dados do usuário autenticado */
-        get: operations["UsuariosController_buscarAtual"];
+        get: operations["AutenticacaoController_me"];
         put?: never;
         post?: never;
         delete?: never;
@@ -250,7 +250,7 @@ export interface components {
             papel: components["schemas"]["Papel"];
         };
         AutenticacaoRespostaDto: {
-            token: string;
+            accessToken: string;
             usuario: components["schemas"]["UsuarioDto"];
         };
         LoginDto: {
@@ -394,7 +394,7 @@ export interface operations {
             };
         };
         responses: {
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -404,7 +404,7 @@ export interface operations {
             };
         };
     };
-    UsuariosController_buscarAtual: {
+    AutenticacaoController_me: {
         parameters: {
             query?: never;
             header?: never;

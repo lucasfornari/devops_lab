@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Papel } from '@prisma/client';
 
@@ -46,11 +46,20 @@ export class AutenticacaoService {
         return this.respostaDeAutenticacao(usuario);
     }
 
+    async buscarUsuarioAtual(id: number) {
+        const usuario = await this.prisma.usuario.findUnique({
+            where: { id },
+            select: { id: true, nome: true, email: true, papel: true },
+        });
+        if (!usuario) throw new NotFoundException('usuário não encontrado');
+        return usuario;
+    }
+
     private respostaDeAutenticacao(usuario: { id: number; nome: string; email: string; papel: Papel }) {
         const dadosDoToken: DadosDoToken = { id: usuario.id };
 
         return {
-            token: this.jwtService.sign(dadosDoToken),
+            accessToken: this.jwtService.sign(dadosDoToken),
             usuario: {
                 id: usuario.id,
                 nome: usuario.nome,

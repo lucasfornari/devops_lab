@@ -34,13 +34,6 @@ import { UsuariosService } from './usuarios.service';
 export class UsuariosController {
     constructor(private readonly usuariosService: UsuariosService) {}
 
-    @Get('me')
-    @ApiOperation({ summary: 'Dados do usuário autenticado' })
-    @ApiOkResponse({ type: UsuarioDto })
-    buscarAtual(@UsuarioAtual() usuario: UsuarioAutenticado) {
-        return this.usuariosService.buscarPorId(usuario.id);
-    }
-
     @Get()
     @ApiOperation({ summary: 'Lista usuários, com filtro por papel e busca por nome/email (ADMIN)' })
     @ApiOkResponse({ type: [UsuarioDto] })

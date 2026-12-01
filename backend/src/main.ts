@@ -10,6 +10,7 @@ import { FiltroDeErros } from './shared/filtros/filtro-de-erros';
 async function iniciarAplicacao(): Promise<void> {
     const app = await NestFactory.create(AppModule);
 
+    app.enableShutdownHooks();
     app.setGlobalPrefix('api');
     app.useGlobalPipes(
         new ValidationPipe({
