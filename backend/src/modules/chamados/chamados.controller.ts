@@ -25,7 +25,7 @@ import { UsuarioAutenticado } from '../autenticacao/autenticacao.types';
 import { AtualizarChamadoDto } from './dto/atualizar-chamado.dto';
 import { AtualizarResponsavelDto } from './dto/atualizar-responsavel.dto';
 import { AtualizarStatusDto } from './dto/atualizar-status.dto';
-import { ChamadoDto } from './dto/chamado-resposta.dto';
+import { ChamadoDto, PaginaChamadosDto } from './dto/chamado-resposta.dto';
 import { CriarChamadoDto } from './dto/criar-chamado.dto';
 import { CriarComentarioDto } from './dto/criar-comentario.dto';
 import { ListarChamadosDto } from './dto/listar-chamados.dto';
@@ -45,8 +45,8 @@ export class ChamadosController {
     }
 
     @Get()
-    @ApiOperation({ summary: 'Lista chamados com filtros; USUARIO vê só os próprios' })
-    @ApiOkResponse({ type: [ChamadoDto] })
+    @ApiOperation({ summary: 'Lista chamados paginados, com filtros; USUARIO vê só os próprios' })
+    @ApiOkResponse({ type: PaginaChamadosDto })
     listar(@UsuarioAtual() usuario: UsuarioAutenticado, @Query() filtros: ListarChamadosDto) {
         return this.chamadosService.listar(usuario, filtros);
     }

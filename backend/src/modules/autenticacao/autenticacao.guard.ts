@@ -59,7 +59,7 @@ export class AutenticacaoGuard implements CanActivate {
     private async buscarUsuario(id: number): Promise<UsuarioAutenticado> {
         const usuario = await this.prisma.usuario.findUnique({
             where: { id },
-            select: { id: true, papel: true },
+            select: { id: true, papel: true, email: true },
         });
 
         if (!usuario) {

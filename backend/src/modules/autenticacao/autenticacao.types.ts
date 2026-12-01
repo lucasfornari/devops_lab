@@ -3,6 +3,7 @@ import { Papel } from '@prisma/client';
 export interface UsuarioAutenticado {
     id: number;
     papel: Papel;
+    email?: string;
 }
 
 export interface DadosDoToken {

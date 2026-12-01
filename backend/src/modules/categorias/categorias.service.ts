@@ -13,13 +13,16 @@ export class CategoriasService {
 
     async criar(dados: SalvarCategoriaDto) {
         await this.garantirNomeDisponivel(dados.nome);
-        return this.prisma.categoria.create({ data: { nome: dados.nome } });
+        return this.prisma.categoria.create({ data: { nome: dados.nome, cor: dados.cor, icone: dados.icone } });
     }
 
     async atualizar(id: number, dados: SalvarCategoriaDto) {
         await this.buscarOuFalhar(id);
         await this.garantirNomeDisponivel(dados.nome, id);
-        return this.prisma.categoria.update({ where: { id }, data: { nome: dados.nome } });
+        return this.prisma.categoria.update({
+            where: { id },
+            data: { nome: dados.nome, cor: dados.cor, icone: dados.icone },
+        });
     }
 
     async excluir(id: number) {

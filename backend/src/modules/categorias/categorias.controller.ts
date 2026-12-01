@@ -36,7 +36,7 @@ export class CategoriasController {
     }
 
     @Patch(':id')
-    @ApiOperation({ summary: 'Renomeia uma categoria (ADMIN)' })
+    @ApiOperation({ summary: 'Altera nome, cor ou ícone de uma categoria (ADMIN)' })
     @ApiOkResponse({ type: CategoriaDto })
     @PermitirPapeis(Papel.ADMIN)
     atualizar(@Param('id', ParseIntPipe) id: number, @Body() dados: SalvarCategoriaDto) {

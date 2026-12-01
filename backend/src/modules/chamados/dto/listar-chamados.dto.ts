@@ -1,11 +1,16 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
-import { PrioridadeChamado, StatusChamado } from '@prisma/client';
+import { ArrayMaxSize, IsArray, IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { StatusChamado } from '@prisma/client';
 
 export enum FiltroAtribuicao {
     MEUS = 'MEUS',
     SEM_RESPONSAVEL = 'SEM_RESPONSAVEL',
+}
+
+export enum OrdemChamados {
+    RECENTES = 'RECENTES',
+    PRIORIDADE = 'PRIORIDADE',
 }
 
 export class ListarChamadosDto {
@@ -14,10 +19,23 @@ export class ListarChamadosDto {
     @IsEnum(StatusChamado)
     status?: StatusChamado;
 
-    @ApiPropertyOptional({ enum: PrioridadeChamado, enumName: 'PrioridadeChamado' })
+    @ApiPropertyOptional({ type: String, description: 'IDs de prioridade separados por vírgula, ex.: 3,4' })
     @IsOptional()
-    @IsEnum(PrioridadeChamado)
-    prioridade?: PrioridadeChamado;
+    @Transform(({ value }) =>
+        typeof value === 'string' ? value.split(',').filter(Boolean).map(Number) : value,
+    )
+    @IsArray()
+    @ArrayMaxSize(20)
+    @IsInt({ each: true })
+    @Min(1, { each: true })
+    prioridades?: number[];
+
+    @ApiPropertyOptional()
+    @IsOptional()
+    @Type(() => Number)
+    @IsInt()
+    @Min(1)
+    tipoId?: number;
 
     @ApiPropertyOptional()
     @IsOptional()
@@ -41,4 +59,24 @@ export class ListarChamadosDto {
     @IsOptional()
     @IsEnum(FiltroAtribuicao)
     atribuicao?: FiltroAtribuicao;
+
+    @ApiPropertyOptional({ default: 1 })
+    @IsOptional()
+    @Type(() => Number)
+    @IsInt()
+    @Min(1)
+    pagina?: number;
+
+    @ApiPropertyOptional({ default: 20, maximum: 100 })
+    @IsOptional()
+    @Type(() => Number)
+    @IsInt()
+    @Min(1)
+    @Max(100)
+    tamanho?: number;
+
+    @ApiPropertyOptional({ enum: OrdemChamados, enumName: 'OrdemChamados', default: OrdemChamados.RECENTES })
+    @IsOptional()
+    @IsEnum(OrdemChamados)
+    ordenar?: OrdemChamados;
 }
