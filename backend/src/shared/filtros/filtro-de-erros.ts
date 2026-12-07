@@ -35,6 +35,19 @@ export class FiltroDeErros implements ExceptionFilter {
             });
         }
 
+        if (resultado.status === 429) {
+            const email = typeof req.body?.email === 'string' ? req.body.email : null;
+            void this.auditoria.registrar({
+                acao: AcaoAuditoria.TENTATIVAS_EXCEDIDAS,
+                entidade: 'auth',
+                descricao: `Bloqueado por excesso de tentativas em ${(req.originalUrl ?? req.path).split('?')[0]}`,
+                usuarioEmail: email,
+                sucesso: false,
+                status: 429,
+                detalhes: { email },
+            });
+        }
+
         resposta.status(resultado.status).json({
             status: 'error',
             message: resultado.message,

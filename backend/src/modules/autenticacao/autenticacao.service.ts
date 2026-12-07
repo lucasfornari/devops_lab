@@ -55,6 +55,10 @@ export class AutenticacaoService {
         return usuario;
     }
 
+    async encerrarSessoes(id: number): Promise<void> {
+        await this.prisma.usuario.update({ where: { id }, data: { sessaoValidaDesde: new Date() } });
+    }
+
     private respostaDeAutenticacao(usuario: { id: number; nome: string; email: string; papel: Papel }) {
         const dadosDoToken: DadosDoToken = { id: usuario.id };
 

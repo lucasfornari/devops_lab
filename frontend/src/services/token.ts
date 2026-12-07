@@ -16,6 +16,13 @@ export function definirToken(token: string): void {
   }
 }
 
+// O evento "storage" só dispara nas outras abas: é assim que um logout derruba todas elas.
+export function aoSairEmOutraAba(acao: () => void): void {
+  window.addEventListener('storage', (evento) => {
+    if (evento.key === CHAVE_TOKEN && !evento.newValue) acao()
+  })
+}
+
 export function limparToken(): void {
   try {
     localStorage.removeItem(CHAVE_TOKEN)

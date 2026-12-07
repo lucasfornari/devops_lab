@@ -87,6 +87,16 @@ export class AuditoriaInterceptor implements NestInterceptor {
                 detalhes: { email: emailInformado },
             };
         }
+        if (rota === 'auth/logout') {
+            return {
+                acao: AcaoAuditoria.LOGOUT,
+                entidade: 'auth',
+                descricao: 'Saiu do sistema (sessões encerradas)',
+                usuarioId: req.usuario?.id ?? null,
+                usuarioEmail: req.usuario?.email ?? null,
+                status: 204,
+            };
+        }
         if (rota === 'auth/registrar') {
             return {
                 acao: AcaoAuditoria.REGISTRO,

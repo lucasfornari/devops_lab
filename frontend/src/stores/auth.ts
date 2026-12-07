@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { definirToken, limparToken, obterToken } from '@/services/token'
+import { aoSairEmOutraAba, definirToken, limparToken, obterToken } from '@/services/token'
 import type { AuthResposta, Usuario } from '@/types'
 import { ehEquipeSuporte as verificarEquipeSuporte } from '@/utils/permissoes'
 
@@ -36,6 +36,25 @@ export const useAuthStore = defineStore('auth', () => {
     limparToken()
   }
 
+  // Avisa o backend para invalidar o token; mesmo se a rede falhar, a sessão local é encerrada.
+  async function encerrarSessao() {
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token.value}` },
+      })
+    } catch {
+      // sem rede: o token expira sozinho
+    } finally {
+      sair()
+    }
+  }
+
+  aoSairEmOutraAba(() => {
+    sair()
+    window.location.assign('/login')
+  })
+
   return {
     token,
     usuario,
@@ -45,5 +64,6 @@ export const useAuthStore = defineStore('auth', () => {
     iniciarSessao,
     conferirSessao,
     sair,
+    encerrarSessao,
   }
 })
