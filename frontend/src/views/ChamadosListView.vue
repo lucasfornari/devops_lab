@@ -9,6 +9,7 @@ import { listarChamados } from '@/services/chamados'
 import { listarPrioridades } from '@/services/prioridades'
 import { listarTipos } from '@/services/tipos'
 import { useAuthStore } from '@/stores/auth'
+import { useEventosStore } from '@/stores/eventos'
 import type { Categoria, Chamado, FiltroAtribuicao, OrdemChamados, PaginaChamados, Prioridade, StatusChamado, TipoChamado } from '@/types'
 import { mensagemDeErro } from '@/utils/erros'
 import AlertError from '@/components/AlertError.vue'
@@ -17,6 +18,7 @@ import ChamadosFiltros from '@/components/ChamadosFiltros.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 
 const auth = useAuthStore()
+const eventos = useEventosStore()
 
 const chamados = ref<Chamado[]>([])
 const total = ref(0)
@@ -53,8 +55,8 @@ function alternarFiltro(status: StatusChamado) {
   filtro.value = filtro.value === status ? null : status
 }
 
-async function carregar() {
-  carregando.value = true
+async function carregar(mostrarCarregando = true) {
+  carregando.value = mostrarCarregando
   erro.value = ''
   try {
     const resposta = await listarChamados({
@@ -96,6 +98,7 @@ watch(busca, () => {
   esperaBusca = setTimeout(voltarAoInicio, 300)
 })
 watch([filtro, atribuicao, prioridadeIds, tipoId, categoriaId, ordenar], voltarAoInicio, { immediate: true })
+watch(() => eventos.ultimo, () => carregar(false))
 
 onMounted(async () => {
   try {

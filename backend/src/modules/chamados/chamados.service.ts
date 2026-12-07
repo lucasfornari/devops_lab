@@ -4,6 +4,8 @@ import { AcaoAuditoria, Chamado, Papel, Prisma, StatusChamado } from '@prisma/cl
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import { UsuarioAutenticado } from '../autenticacao/autenticacao.types';
+import { TipoEvento } from '../eventos/dto/evento-chamado.dto';
+import { EventosService } from '../eventos/eventos.service';
 import { PrioridadesService } from '../prioridades/prioridades.service';
 import { AtualizarChamadoDto } from './dto/atualizar-chamado.dto';
 import { AtualizarResponsavelDto } from './dto/atualizar-responsavel.dto';
@@ -36,10 +38,11 @@ export class ChamadosService {
         private readonly prisma: PrismaService,
         private readonly prioridades: PrioridadesService,
         private readonly auditoria: AuditoriaService,
+        private readonly eventos: EventosService,
     ) {}
 
     async criar(usuario: UsuarioAutenticado, dados: CriarChamadoDto) {
-        return this.prisma.chamado.create({
+        const chamado = await this.prisma.chamado.create({
             data: {
                 titulo: dados.titulo,
                 descricao: dados.descricao,
@@ -50,6 +53,8 @@ export class ChamadosService {
             },
             include: incluirPadrao,
         });
+        await this.avisar(TipoEvento.CHAMADO_CRIADO, chamado, usuario);
+        return chamado;
     }
 
     async listar(usuario: UsuarioAutenticado, filtros: ListarChamadosDto = {}) {
@@ -111,7 +116,7 @@ export class ChamadosService {
         if (!this.podeEditar(chamado, usuario)) {
             throw new ForbiddenException('só é possível editar chamados que ainda estão abertos');
         }
-        return this.prisma.chamado.update({
+        const atualizado = await this.prisma.chamado.update({
             where: { id },
             data: {
                 titulo: dados.titulo,
@@ -122,6 +127,8 @@ export class ChamadosService {
             },
             include: incluirPadrao,
         });
+        await this.avisar(TipoEvento.CHAMADO_ATUALIZADO, atualizado, usuario);
+        return atualizado;
     }
 
     async excluir(id: number, usuario: UsuarioAutenticado) {
@@ -130,12 +137,13 @@ export class ChamadosService {
             throw new ForbiddenException('só é possível excluir chamados que ainda estão abertos');
         }
         await this.prisma.chamado.delete({ where: { id } });
+        await this.avisar(TipoEvento.CHAMADO_EXCLUIDO, chamado, usuario);
     }
 
     async atualizarStatus(id: number, usuario: UsuarioAutenticado, dados: AtualizarStatusDto) {
         const chamado = await this.buscarOuFalhar(id, usuario);
         const concluido = STATUS_CONCLUIDOS.includes(dados.status);
-        return this.prisma.chamado.update({
+        const atualizado = await this.prisma.chamado.update({
             where: { id },
             data: {
                 status: dados.status,
@@ -143,6 +151,8 @@ export class ChamadosService {
             },
             include: incluirPadrao,
         });
+        await this.avisar(TipoEvento.CHAMADO_ATUALIZADO, atualizado, usuario);
+        return atualizado;
     }
 
     async atualizarResponsavel(id: number, usuario: UsuarioAutenticado, dados: AtualizarResponsavelDto) {
@@ -154,11 +164,13 @@ export class ChamadosService {
         if (!responsavel || !this.ehEquipeSuporte(responsavel.papel)) {
             throw new BadRequestException('responsável deve ser um agente ou administrador');
         }
-        return this.prisma.chamado.update({
+        const atualizado = await this.prisma.chamado.update({
             where: { id },
             data: { responsavelId: dados.responsavelId },
             include: incluirPadrao,
         });
+        await this.avisar(TipoEvento.CHAMADO_ATUALIZADO, atualizado, usuario);
+        return atualizado;
     }
 
     async adicionarComentario(id: number, usuario: UsuarioAutenticado, dados: CriarComentarioDto) {
@@ -166,7 +178,9 @@ export class ChamadosService {
         await this.prisma.comentario.create({
             data: { chamadoId: id, autorId: usuario.id, mensagem: dados.mensagem },
         });
-        return this.buscarOuFalhar(id, usuario);
+        const chamado = await this.buscarOuFalhar(id, usuario);
+        await this.avisar(TipoEvento.COMENTARIO_ADICIONADO, chamado, usuario);
+        return chamado;
     }
 
     // Chamado de outra pessoa responde 404, e não 403, para não revelar que o id existe (IDOR).
@@ -187,6 +201,17 @@ export class ChamadosService {
             throw new NotFoundException('chamado não encontrado');
         }
         return chamado;
+    }
+
+    private avisar(tipo: TipoEvento, chamado: Chamado, usuario: UsuarioAutenticado) {
+        return this.eventos.publicar({
+            tipo,
+            chamadoId: chamado.id,
+            titulo: chamado.titulo,
+            solicitanteId: chamado.solicitanteId,
+            responsavelId: chamado.responsavelId,
+            autorId: usuario.id,
+        });
     }
 
     private podeEditar(chamado: Chamado, usuario: UsuarioAutenticado) {

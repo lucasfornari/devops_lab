@@ -3,6 +3,8 @@ import { AcaoAuditoria, Papel, StatusChamado } from '@prisma/client';
 
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
+import { TipoEvento } from '../eventos/dto/evento-chamado.dto';
+import { EventosService } from '../eventos/eventos.service';
 import { PrioridadesService } from '../prioridades/prioridades.service';
 import { ChamadosService } from './chamados.service';
 import { OrdemChamados } from './dto/listar-chamados.dto';
@@ -12,7 +14,7 @@ describe('ChamadosService', () => {
         chamado: {
             findMany: jest.fn(),
             findUnique: jest.fn(),
-            update: jest.fn(),
+            update: jest.fn().mockResolvedValue({ id: 1, titulo: 'Chamado', solicitanteId: 7, responsavelId: null }),
             delete: jest.fn(),
             count: jest.fn().mockResolvedValue(0),
             groupBy: jest.fn().mockResolvedValue([]),
@@ -21,10 +23,12 @@ describe('ChamadosService', () => {
     };
     const prioridades = { idPadrao: jest.fn() };
     const auditoria = { registrar: jest.fn() };
+    const eventos = { publicar: jest.fn() };
     const service = new ChamadosService(
         prisma as unknown as PrismaService,
         prioridades as unknown as PrioridadesService,
         auditoria as unknown as AuditoriaService,
+        eventos as unknown as EventosService,
     );
 
     beforeEach(() => jest.clearAllMocks());
@@ -159,5 +163,21 @@ describe('ChamadosService', () => {
         await expect(
             service.atualizarResponsavel(1, { id: 3, papel: Papel.AGENTE }, { responsavelId: 4 }),
         ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('avisa os navegadores quando o status muda', async () => {
+        prisma.chamado.findUnique.mockResolvedValue({ id: 1, solicitanteId: 7, resolvidoEm: null });
+        await service.atualizarStatus(1, { id: 3, papel: Papel.AGENTE }, { status: StatusChamado.EM_ANDAMENTO });
+        expect(eventos.publicar).toHaveBeenCalledWith(
+            expect.objectContaining({ tipo: TipoEvento.CHAMADO_ATUALIZADO, chamadoId: 1, solicitanteId: 7, autorId: 3 }),
+        );
+    });
+
+    it('não avisa ninguém quando a alteração é recusada', async () => {
+        prisma.chamado.findUnique.mockResolvedValue({ id: 1, solicitanteId: 7, status: StatusChamado.EM_ANDAMENTO });
+        await expect(service.atualizar(1, { id: 7, papel: Papel.USUARIO }, { titulo: 'novo' })).rejects.toThrow(
+            ForbiddenException,
+        );
+        expect(eventos.publicar).not.toHaveBeenCalled();
     });
 });

@@ -7,9 +7,42 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
+  imagens:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.publicar.outputs.backend }}
+      nginx: ${{ steps.publicar.outputs.nginx }}
+    steps:
+      - name: Baixar o projeto
+        uses: actions/checkout@v4
+
+      - name: Entrar no GitHub Container Registry
+        run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build e push das imagens
+        id: publicar
+        run: |
+          VERSAO="${GITHUB_REF_NAME#v}"
+          REGISTRY="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          ORIGEM="org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}"
+
+          docker build --target prod --label "$ORIGEM" -t "$REGISTRY/projeto-backend:$VERSAO" -t "$REGISTRY/projeto-backend:latest" ./backend
+          docker build -f devops/nginx/Dockerfile.prod --label "$ORIGEM" -t "$REGISTRY/projeto-nginx:$VERSAO" -t "$REGISTRY/projeto-nginx:latest" .
+
+          for imagem in projeto-backend projeto-nginx; do
+            docker push "$REGISTRY/$imagem:$VERSAO"
+            docker push "$REGISTRY/$imagem:latest"
+          done
+
+          # A tag pode mudar de imagem; o digest identifica exatamente a imagem publicada.
+          echo "backend=$(docker inspect --format '{{index .RepoDigests 0}}' "$REGISTRY/projeto-backend:$VERSAO")" >> "$GITHUB_OUTPUT"
+          echo "nginx=$(docker inspect --format '{{index .RepoDigests 0}}' "$REGISTRY/projeto-nginx:$VERSAO")" >> "$GITHUB_OUTPUT"
+
   release:
+    needs: imagens
     runs-on: ubuntu-latest
     steps:
       - name: Baixar o projeto
@@ -21,7 +54,29 @@ jobs:
       - name: Criar release
         env:
           GH_TOKEN: ${{ github.token }}
+          BACKEND: ${{ needs.imagens.outputs.backend }}
+          NGINX: ${{ needs.imagens.outputs.nginx }}
         run: |
+          VERSAO="${GITHUB_REF_NAME#v}"
+          REGISTRY="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          cat > notas.md <<EOF
+          ## Imagens Docker
+
+          | Imagem | Tag | Digest |
+          |--------|-----|--------|
+          | backend | \`$REGISTRY/projeto-backend:$VERSAO\` | \`$BACKEND\` |
+          | nginx + frontend | \`$REGISTRY/projeto-nginx:$VERSAO\` | \`$NGINX\` |
+
+          Atualizar o cluster para esta versão (rolling update):
+
+          \`\`\`bash
+          kubectl set image deployment/backend backend=$REGISTRY/projeto-backend:$VERSAO
+          kubectl set image deployment/projeto-nginx nginx=$REGISTRY/projeto-nginx:$VERSAO
+          kubectl rollout status deployment/backend
+          \`\`\`
+          EOF
+
           gh release create "${{ github.ref_name }}" \
-            --title "Versão ${GITHUB_REF_NAME#v}" \
+            --title "Versão $VERSAO" \
+            --notes-file notas.md \
             --generate-notes
