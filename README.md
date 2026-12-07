@@ -494,8 +494,10 @@ O script:
 3. constrói as imagens `projeto-nginx:latest` e `projeto-backend:latest`;
 4. carrega as imagens no cluster;
 5. instala/configura o Metrics Server;
-6. aplica os manifests de `k8s/` (reiniciando backend e nginx se já existiam, para pegar as imagens novas);
-7. instala o Ingress Controller (`k8s/ingress-nginx/`) e aguarda os deployments.
+6. sobe primeiro o Postgres e, **se o banco estiver vazio**, restaura o backup
+   mais recente de `backups/k8s-*.sql` (veja abaixo);
+7. aplica os demais manifests de `k8s/` (reiniciando backend e nginx se já existiam, para pegar as imagens novas);
+8. instala o Ingress Controller (`k8s/ingress-nginx/`) e aguarda os deployments.
 
 Para usar outro nome de cluster:
 
@@ -516,12 +518,36 @@ Compose e o cluster não podem estar no ar ao mesmo tempo.
 "./2 - terminar_kubernetes.sh"
 ```
 
-O script remove os recursos definidos em `k8s/` e destrói o cluster Kind,
-incluindo o PVC do Postgres e os dados armazenados nele. Para selecionar outro
-cluster, use a mesma variável:
+O script **salva o banco** em `backups/k8s-AAAA-MM-DD_HH-MM-SS.sql`
+(`pg_dump`), remove os recursos definidos em `k8s/` e destrói o cluster Kind,
+incluindo o PVC do Postgres. Se o dump falhar, ele para sem remover nada. Para
+selecionar outro cluster, use a mesma variável:
 
 ```bash
 KIND_CLUSTER_NAME=meu-cluster "./2 - terminar_kubernetes.sh"
+```
+
+### Backup e restauração do banco
+
+O Postgres roda dentro do cluster, então destruir o cluster apaga os dados. Os
+dois scripts cuidam disso juntos:
+
+| Situação | O que acontece |
+|---|---|
+| `2 - terminar` com o cluster no ar | Grava `backups/k8s-<data>.sql` antes de destruir |
+| `1 - iniciar` com banco vazio e algum `backups/k8s-*.sql` | Restaura o mais recente, antes de o backend subir |
+| `1 - iniciar` com banco vazio e sem backup (ex.: máquina nova) | Sobe vazio; o seed cria o admin, categorias, prioridades e tipos |
+| `1 - iniciar` com o banco já populado | Não restaura nada |
+
+O backup é restaurado **antes** do backend porque o backend roda as migrations
+e o seed ao subir: com o dump já carregado, `migrate deploy` só aplica as
+migrations novas e o seed não duplica nada. A pasta `backups/` fica fora do git
+(os dumps têm hashes de senha), por isso um clone novo sempre começa vazio.
+
+```bash
+SEM_BACKUP=1 "./2 - terminar_kubernetes.sh"                 # encerra sem salvar o banco
+RESTAURAR_BACKUP=0 "./1 - iniciar_kubernetes.sh"            # sobe vazio mesmo havendo backup
+BACKUP_ARQUIVO=backups/outro.sql "./1 - iniciar_kubernetes.sh"   # restaura um arquivo específico
 ```
 
 > Use `2 - terminar_kubernetes.sh` somente quando quiser recriar o ambiente do zero. Para apenas

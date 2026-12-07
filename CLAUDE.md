@@ -62,10 +62,15 @@ nenhum nesse modo.
 ```bash
 "./1 - iniciar_kubernetes.sh"  # cria/atualiza cluster Kind "fullstack", builda e carrega as imagens,
                                  # instala Metrics Server e aplica k8s/ (idempotente, pode rodar de novo)
-"./2 - terminar_kubernetes.sh" # remove os manifests de k8s/ e destrói o cluster Kind (apaga o Postgres)
+"./2 - terminar_kubernetes.sh" # salva o banco em backups/, remove os manifests e destrói o cluster Kind
 ```
 
-Ambos aceitam `KIND_CLUSTER_NAME=<nome>` para usar outro cluster. Após `1 - iniciar_kubernetes.sh`,
+Ambos aceitam `KIND_CLUSTER_NAME=<nome>` para usar outro cluster. O `2` faz
+`pg_dump` em `backups/k8s-<data>.sql` antes de destruir (aborta se falhar;
+`SEM_BACKUP=1` pula) e o `1` sobe o Postgres antes do resto e, se o banco não
+tiver `_prisma_migrations`, restaura o `backups/k8s-*.sql` mais recente antes do
+backend rodar migrations/seed (`RESTAURAR_BACKUP=0` ou `BACKUP_ARQUIVO=...`).
+Sem backup (máquina nova; `backups/` está no `.gitignore`) sobe vazio com o seed. Após `1 - iniciar_kubernetes.sh`,
 acesse `http://localhost:8080` (o cluster Kind mapeia a NodePort 30080 do Ingress Controller
 para a 8080 do host; não dá para usar junto com o Compose, que ocupa a mesma porta).
 

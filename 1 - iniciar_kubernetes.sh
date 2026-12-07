@@ -81,6 +81,29 @@ if kubectl get deployment backend >/dev/null 2>&1; then
     JA_EXISTIA=true
 fi
 
+# O Postgres sobe antes do backend: se o banco estiver vazio, o último backup
+# do "2 - terminar_kubernetes.sh" é restaurado antes das migrations e do seed.
+echo "Subindo o Postgres..."
+for manifest in postgres-secret postgres-pvc postgres-deployment postgres-service; do
+    kubectl apply -f "$ROOT_DIR/k8s/$manifest.yaml"
+done
+kubectl rollout status deployment/postgres --timeout=180s
+
+psql_no_cluster() {
+    kubectl exec -i deployment/postgres -- sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' psql "$@"
+}
+
+BACKUP="${BACKUP_ARQUIVO:-$(ls -1t "$ROOT_DIR"/backups/k8s-*.sql 2>/dev/null | head -n 1 || true)}"
+BANCO_VAZIO="$(psql_no_cluster -tA -c "SELECT to_regclass('public._prisma_migrations') IS NULL")"
+if [[ "${RESTAURAR_BACKUP:-1}" == "1" && "$BANCO_VAZIO" == "t" && -n "$BACKUP" ]]; then
+    echo "Banco vazio: restaurando ${BACKUP#"$ROOT_DIR"/}..."
+    psql_no_cluster < "$BACKUP"
+elif [[ "$BANCO_VAZIO" == "t" ]]; then
+    echo "Banco vazio e sem backup para restaurar: o seed cria os dados iniciais."
+else
+    echo "Banco já tem dados: nenhum backup restaurado."
+fi
+
 echo "Aplicando manifests Kubernetes..."
 kubectl apply -f "$ROOT_DIR/k8s/"
 
