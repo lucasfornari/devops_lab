@@ -17,7 +17,7 @@ export class CriarChamadoDto {
     @MaxLength(4000)
     descricao!: string;
 
-    @ApiPropertyOptional({ description: 'Sem valor usa a prioridade padrão' })
+    @ApiPropertyOptional({ description: 'Só AGENTE/ADMIN; sem valor usa a prioridade padrão' })
     @IsOptional()
     @Type(() => Number)
     @IsInt()

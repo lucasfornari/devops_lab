@@ -24,8 +24,8 @@ chegam por e-mail, mensagem de celular, corredor e telefone. Sem um registro
 ## 3. Solução proposta e diferencial
 
 Uma aplicação web de **abertura e acompanhamento de chamados**: o colaborador
-registra o problema com título, descrição, categoria e prioridade; a equipe vê
-uma fila única, assume o chamado, conversa por comentários e muda o status até
+registra o problema com título, descrição e categoria; a equipe vê
+uma fila única, define a prioridade, assume o chamado, conversa por comentários e muda o status até
 a resolução.
 
 Diferenciais:
@@ -50,7 +50,7 @@ Diferenciais:
 
 ## 5. Histórias de usuário
 
-1. Como **colaborador**, quero **abrir um chamado com título, descrição e prioridade**, para **pedir ajuda sem depender de e-mail ou corredor**.
+1. Como **colaborador**, quero **abrir um chamado com título e descrição**, para **pedir ajuda sem depender de e-mail ou corredor**.
 2. Como **colaborador**, quero **ver a lista dos meus chamados e o status de cada um**, para **saber se meu problema está sendo resolvido**.
 3. Como **colaborador**, quero **comentar em um chamado**, para **complementar informações pedidas pelo suporte**.
 4. Como **atendente**, quero **ver uma fila com todos os chamados e filtrar os sem responsável**, para **escolher o próximo a atender**.
@@ -63,15 +63,16 @@ Diferenciais:
 **História 1 — abrir chamado**
 
 - O chamado deverá possuir título (até 150 caracteres) e descrição.
-- A prioridade padrão deverá ser "Média".
+- O chamado deverá nascer com a prioridade padrão ("Média"); o colaborador não escolhe a prioridade.
+- Só a equipe de suporte poderá alterar a prioridade depois.
 - A categoria é opcional.
 - O chamado deverá nascer com status "Aberto" e receber um número.
 - O chamado deverá aparecer na fila da equipe de suporte.
 - O sistema não deverá permitir um chamado sem título ou sem descrição.
 
 > **Dado** que a colaboradora está autenticada,
-> **quando** preencher título e descrição, escolher a prioridade "Alta" e confirmar,
-> **então** o sistema deverá criar o chamado com status "Aberto", exibir o número
+> **quando** preencher título e descrição e confirmar,
+> **então** o sistema deverá criar o chamado com status "Aberto" e prioridade "Média", exibir o número
 > gerado e mostrá-lo na fila de atendimento.
 
 **História 5 — assumir e mudar status**
@@ -90,13 +91,13 @@ Diferenciais:
 | Código | Requisito |
 |---|---|
 | RF01 | Cadastrar conta (papel `USUARIO`) e autenticar com e-mail e senha |
-| RF02 | Abrir chamado com título, descrição, prioridade e categoria |
+| RF02 | Abrir chamado com título, descrição e categoria (nasce com a prioridade padrão) |
 | RF03 | Listar chamados (o `USUARIO` vê só os próprios; `AGENTE`/`ADMIN` veem todos) |
 | RF04 | Buscar chamados por texto e filtrar por status e atribuição |
 | RF05 | Ver o detalhe de um chamado com seus comentários |
 | RF06 | Comentar em um chamado |
 | RF07 | Alterar o status de um chamado (`AGENTE`/`ADMIN`) |
-| RF08 | Definir ou assumir o responsável de um chamado (`AGENTE`/`ADMIN`) |
+| RF08 | Definir ou assumir o responsável e definir a prioridade de um chamado (`AGENTE`/`ADMIN`) |
 | RF09 | Editar e excluir chamado (solicitante enquanto "Aberto"; suporte/admin) |
 | RF10 | Cadastrar, editar e excluir categorias (`ADMIN`) |
 | RF11 | Cadastrar, editar, excluir usuários e definir papéis (`ADMIN`), sem alterar o próprio papel |

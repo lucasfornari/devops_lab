@@ -61,8 +61,8 @@ Documentação da API (Swagger): `http://localhost:8080/api/docs`.
 
 | Papel | O que pode fazer |
 |---|---|
-| `USUARIO` | Abrir chamados, ver/comentar apenas os próprios chamados |
-| `AGENTE` | Ver e comentar todos os chamados, mudar status, definir responsável |
+| `USUARIO` | Abrir chamados (sempre com a prioridade padrão), ver/comentar apenas os próprios chamados |
+| `AGENTE` | Ver e comentar todos os chamados, definir prioridade, mudar status, definir responsável |
 | `ADMIN` | Tudo que `AGENTE` faz, além do dashboard, da auditoria e do cadastro de usuários, categorias, prioridades e tipos |
 
 ### Administração (só `ADMIN`)

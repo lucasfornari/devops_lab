@@ -3,10 +3,11 @@ import { computed, onMounted, ref } from 'vue'
 import Button from 'primevue/button'
 import Select from 'primevue/select'
 import { useToast } from 'primevue/usetoast'
-import { atualizarResponsavelChamado, atualizarStatusChamado } from '@/services/chamados'
+import { atualizarChamado, atualizarResponsavelChamado, atualizarStatusChamado } from '@/services/chamados'
+import { listarPrioridades } from '@/services/prioridades'
 import { listarUsuarios } from '@/services/usuarios'
 import { useAuthStore } from '@/stores/auth'
-import type { Chamado, StatusChamado, Usuario } from '@/types'
+import type { Chamado, Prioridade, StatusChamado, Usuario } from '@/types'
 import { mensagemDeErro } from '@/utils/erros'
 import { opcoesDe, ROTULOS_STATUS } from '@/utils/rotulos'
 import AlertError from '@/components/AlertError.vue'
@@ -17,6 +18,7 @@ const emit = defineEmits<{ atualizado: [chamado: Chamado] }>()
 const auth = useAuthStore()
 const toast = useToast()
 const atendentes = ref<Usuario[]>([])
+const prioridades = ref<Prioridade[]>([])
 const salvando = ref(false)
 const erro = ref('')
 
@@ -25,6 +27,7 @@ const opcoesStatus = opcoesDe(ROTULOS_STATUS)
 const souResponsavel = computed(() => props.chamado.responsavel?.id === auth.usuario?.id)
 
 onMounted(async () => {
+  prioridades.value = await listarPrioridades().catch(() => [])
   if (!auth.ehAdmin) return
   const usuarios = await listarUsuarios().catch(() => [])
   atendentes.value = usuarios.filter((usuario) => usuario.papel !== 'USUARIO')
@@ -45,6 +48,10 @@ async function executar(acao: () => Promise<Chamado>) {
 
 function mudarStatus(status: StatusChamado) {
   return executar(() => atualizarStatusChamado(props.chamado.id, status))
+}
+
+function mudarPrioridade(prioridadeId: number) {
+  return executar(() => atualizarChamado(props.chamado.id, { prioridadeId }))
 }
 
 function atribuirA(responsavelId: number) {
@@ -68,6 +75,26 @@ function atribuirA(responsavelId: number) {
         fluid
         @update:model-value="mudarStatus"
       />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <label for="prioridade" class="text-sm text-muted-color">Prioridade</label>
+      <Select
+        label-id="prioridade"
+        :model-value="chamado.prioridade.id"
+        :options="prioridades"
+        option-label="nome"
+        option-value="id"
+        :disabled="salvando"
+        fluid
+        @update:model-value="mudarPrioridade"
+      >
+        <template #option="{ option }">
+          <span class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: option.cor }"></span>{{ option.nome }}
+          </span>
+        </template>
+      </Select>
     </div>
 
     <div v-if="auth.ehAdmin" class="flex flex-col gap-2">

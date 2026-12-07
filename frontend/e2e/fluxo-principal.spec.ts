@@ -26,6 +26,7 @@ test('usuário abre um chamado e vê a resposta do atendente em tempo real', asy
   await expect(usuario).toHaveURL('/')
 
   await usuario.goto('/chamados/novo')
+  await expect(usuario.getByText('Prioridade')).toHaveCount(0)
   await usuario.getByLabel('Título').fill(titulo)
   await usuario.getByLabel('Descrição').fill('Apertei o botão e nada acontece.')
   await usuario.getByRole('button', { name: 'Criar chamado' }).click()
@@ -41,6 +42,10 @@ test('usuário abre um chamado e vê a resposta do atendente em tempo real', asy
   await atendente.locator('#status').click()
   await atendente.getByRole('option', { name: 'Em andamento' }).click()
   await expect(atendente.getByText('Chamado atualizado')).toBeVisible()
+
+  await atendente.locator('#prioridade').click()
+  await atendente.getByRole('option', { name: 'Alta' }).click()
+  await expect(atendente.locator('#prioridade')).toHaveText('Alta')
 
   await atendente.getByLabel('Comentário').fill('Já estamos verificando, aguarde.')
   await atendente.getByRole('button', { name: 'Comentar' }).click()

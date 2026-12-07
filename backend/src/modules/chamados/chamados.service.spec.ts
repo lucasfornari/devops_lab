@@ -15,6 +15,7 @@ describe('ChamadosService', () => {
             findMany: jest.fn(),
             findUnique: jest.fn(),
             update: jest.fn().mockResolvedValue({ id: 1, titulo: 'Chamado', solicitanteId: 7, responsavelId: null }),
+            create: jest.fn().mockResolvedValue({ id: 2, titulo: 'Chamado', solicitanteId: 7, responsavelId: null }),
             delete: jest.fn(),
             count: jest.fn().mockResolvedValue(0),
             groupBy: jest.fn().mockResolvedValue([]),
@@ -179,5 +180,34 @@ describe('ChamadosService', () => {
             ForbiddenException,
         );
         expect(eventos.publicar).not.toHaveBeenCalled();
+    });
+
+    describe('prioridade', () => {
+        const usuario = { id: 7, papel: Papel.USUARIO };
+
+        it('USUARIO abre chamado com a prioridade padrão', async () => {
+            prioridades.idPadrao.mockResolvedValue(2);
+            await service.criar(usuario, { titulo: 'Sem internet', descricao: 'Caiu' });
+            expect(prisma.chamado.create.mock.calls[0][0].data.prioridadeId).toBe(2);
+        });
+
+        it('USUARIO não escolhe a prioridade ao abrir (403)', async () => {
+            await expect(
+                service.criar(usuario, { titulo: 'Sem internet', descricao: 'Caiu', prioridadeId: 4 }),
+            ).rejects.toThrow(ForbiddenException);
+            expect(prisma.chamado.create).not.toHaveBeenCalled();
+        });
+
+        it('USUARIO não muda a prioridade do próprio chamado aberto (403)', async () => {
+            prisma.chamado.findUnique.mockResolvedValue({ id: 1, solicitanteId: 7, status: StatusChamado.ABERTO });
+            await expect(service.atualizar(1, usuario, { prioridadeId: 4 })).rejects.toThrow(ForbiddenException);
+            expect(prisma.chamado.update).not.toHaveBeenCalled();
+        });
+
+        it('AGENTE define a prioridade', async () => {
+            prisma.chamado.findUnique.mockResolvedValue({ id: 1, solicitanteId: 7, status: StatusChamado.ABERTO });
+            await service.atualizar(1, { id: 3, papel: Papel.AGENTE }, { prioridadeId: 4 });
+            expect(prisma.chamado.update.mock.calls[0][0].data.prioridadeId).toBe(4);
+        });
     });
 });

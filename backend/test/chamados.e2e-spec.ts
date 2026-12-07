@@ -2,6 +2,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { Papel, StatusChamado } from '@prisma/client';
 import request from 'supertest';
 
+import { PrismaService } from '../src/shared/prisma/prisma.service';
 import { criarAplicacao, criarUsuario, fazerLogin, garantirPrioridadePadrao } from './utilitarios';
 
 // Regras de escopo por papel: USUARIO só enxerga os próprios chamados; AGENTE/ADMIN atendem todos.
@@ -84,6 +85,28 @@ describe('Chamados (e2e)', () => {
 
         const solicitantes = resposta.body.itens.map((item: { solicitante: { email: string } }) => item.solicitante.email);
         expect(solicitantes).toEqual(expect.arrayContaining(['carla@teste.dev', 'diego@teste.dev']));
+    });
+
+    it('USUARIO não escolhe a prioridade; o agente define depois', async () => {
+        const urgente = await app
+            .get(PrismaService)
+            .prioridade.upsert({ where: { nome: 'Urgente' }, update: {}, create: { nome: 'Urgente', nivel: 4 } });
+
+        await request(app.getHttpServer())
+            .post('/api/chamados')
+            .set('Authorization', `Bearer ${tokenCarla}`)
+            .send({ titulo: 'Quero ser atendida primeiro', descricao: 'Urgente!', prioridadeId: urgente.id })
+            .expect(403);
+
+        const chamado = await abrirChamado(tokenCarla, 'Planilha travando');
+        expect(chamado.body.prioridade.nome).toBe('Média');
+
+        const atualizado = await request(app.getHttpServer())
+            .patch(`/api/chamados/${chamado.body.id}`)
+            .set('Authorization', `Bearer ${tokenAgente}`)
+            .send({ prioridadeId: urgente.id })
+            .expect(200);
+        expect(atualizado.body.prioridade.nome).toBe('Urgente');
     });
 
     it('USUARIO não pode mudar o status (403)', async () => {

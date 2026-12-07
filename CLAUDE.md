@@ -120,7 +120,9 @@ requisição; o `PermissaoPorPapelGuard` barra por papel (`USUARIO` | `AGENTE` |
 `ADMIN`) quando a rota tem `@PermitirPapeis(...)`. Regra
 de escopo dos chamados vive em `chamados.service.ts`: `USUARIO` só vê/comenta
 os próprios chamados (filtro por `solicitanteId`); `AGENTE`/`ADMIN` veem
-todos, e só eles podem mudar `status`/`responsavel`. O primeiro `ADMIN` vem do
+todos, e só eles podem mudar `status`/`responsavel` e definir a prioridade (o
+`USUARIO` que manda `prioridadeId` ao criar/editar recebe 403; o chamado nasce
+com a prioridade padrão e a equipe ajusta no `PainelAtendimento`). O primeiro `ADMIN` vem do
 seed (`prisma/seed.ts`, rodado pelo entrypoint a cada boot, idempotente);
 o ADMIN define os papéis dos outros em Administração → Usuários, mas não pode
 mudar o próprio papel nem se excluir (regra no `usuarios.service.ts`; a UI só

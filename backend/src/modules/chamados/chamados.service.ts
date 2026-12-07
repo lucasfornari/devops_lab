@@ -42,6 +42,7 @@ export class ChamadosService {
     ) {}
 
     async criar(usuario: UsuarioAutenticado, dados: CriarChamadoDto) {
+        this.garantirQuePodeDefinirPrioridade(usuario, dados.prioridadeId);
         const chamado = await this.prisma.chamado.create({
             data: {
                 titulo: dados.titulo,
@@ -113,6 +114,7 @@ export class ChamadosService {
 
     async atualizar(id: number, usuario: UsuarioAutenticado, dados: AtualizarChamadoDto) {
         const chamado = await this.buscarOuFalhar(id, usuario);
+        this.garantirQuePodeDefinirPrioridade(usuario, dados.prioridadeId);
         if (!this.podeEditar(chamado, usuario)) {
             throw new ForbiddenException('só é possível editar chamados que ainda estão abertos');
         }
@@ -201,6 +203,13 @@ export class ChamadosService {
             throw new NotFoundException('chamado não encontrado');
         }
         return chamado;
+    }
+
+    // A prioridade é uma decisão da equipe; se o solicitante escolhesse, quase tudo viraria urgente.
+    private garantirQuePodeDefinirPrioridade(usuario: UsuarioAutenticado, prioridadeId?: number) {
+        if (prioridadeId !== undefined && !this.ehEquipeSuporte(usuario.papel)) {
+            throw new ForbiddenException('só a equipe de suporte define a prioridade');
+        }
     }
 
     private avisar(tipo: TipoEvento, chamado: Chamado, usuario: UsuarioAutenticado) {
