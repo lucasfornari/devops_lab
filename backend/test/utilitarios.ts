@@ -1,5 +1,6 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import { getOptionsToken } from '@nestjs/throttler';
 import { Papel } from '@prisma/client';
 import request from 'supertest';
 
@@ -10,8 +11,15 @@ import { gerarHashSenha } from '../src/shared/seguranca/senha';
 
 export const SENHA_PADRAO = 'senha123';
 
-export async function criarAplicacao(): Promise<NestExpressApplication> {
-    const modulo = await Test.createTestingModule({ imports: [AppModule] }).compile();
+export async function criarAplicacao(opcoes: { limiteLogin?: number } = {}): Promise<NestExpressApplication> {
+    const construtor = Test.createTestingModule({ imports: [AppModule] });
+    if (opcoes.limiteLogin) {
+        construtor.overrideProvider(getOptionsToken()).useValue({
+            throttlers: [{ ttl: 60_000, limit: opcoes.limiteLogin }],
+            errorMessage: 'muitas tentativas seguidas; aguarde um minuto e tente de novo',
+        });
+    }
+    const modulo = await construtor.compile();
     const app = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacao(app);
     await app.init();

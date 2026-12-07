@@ -13,8 +13,11 @@ async function iniciarAplicacao(): Promise<void> {
     configurarAplicacao(app);
     app.enableShutdownHooks();
 
-    const configSwagger = new DocumentBuilder().setTitle('API de Chamados').addBearerAuth().build();
-    SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, configSwagger));
+    // Em produção o mapa completo da API não fica exposto; SWAGGER=1 liga mesmo assim.
+    if (process.env.NODE_ENV !== 'production' || process.env.SWAGGER === '1') {
+        const configSwagger = new DocumentBuilder().setTitle('API de Chamados').addBearerAuth().build();
+        SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, configSwagger));
+    }
 
     await app.listen(process.env.PORT ?? 3000);
 }

@@ -21,8 +21,17 @@ function criarContexto(requisicao: RequisicaoAutenticada): ExecutionContext {
     } as unknown as ExecutionContext;
 }
 
-function criarGuard(opcoes: { rotaPublica?: boolean; tokenValido?: boolean; usuarioExiste?: boolean } = {}) {
+interface OpcoesGuard {
+    rotaPublica?: boolean;
+    tokenValido?: boolean;
+    usuarioExiste?: boolean;
+    emitidoEm?: Date;
+    sessaoValidaDesde?: Date | null;
+}
+
+function criarGuard(opcoes: OpcoesGuard = {}) {
     const { rotaPublica = false, tokenValido = true, usuarioExiste = true } = opcoes;
+    const emitidoEm = opcoes.emitidoEm ?? new Date();
 
     const reflector = { getAllAndOverride: () => rotaPublica } as unknown as Reflector;
 
@@ -31,12 +40,15 @@ function criarGuard(opcoes: { rotaPublica?: boolean; tokenValido?: boolean; usua
             if (!tokenValido) {
                 throw new Error('assinatura inválida');
             }
-            return { id: usuarioDoBanco.id };
+            return { id: usuarioDoBanco.id, iat: Math.floor(emitidoEm.getTime() / 1000) };
         },
     } as unknown as JwtService;
 
     const prisma = {
-        usuario: { findUnique: async () => (usuarioExiste ? usuarioDoBanco : null) },
+        usuario: {
+            findUnique: async () =>
+                usuarioExiste ? { ...usuarioDoBanco, sessaoValidaDesde: opcoes.sessaoValidaDesde ?? null } : null,
+        },
     } as unknown as PrismaService;
 
     return new AutenticacaoGuard(jwtService, prisma, reflector);
@@ -84,5 +96,25 @@ describe('AutenticacaoGuard', () => {
 
         await expect(guard.canActivate(criarContexto(requisicao))).resolves.toBe(true);
         expect(requisicao.usuario).toEqual(usuarioDoBanco);
+    });
+
+    it('barra token emitido antes do último logout', async () => {
+        const guard = criarGuard({
+            emitidoEm: new Date('2026-12-07T10:00:00Z'),
+            sessaoValidaDesde: new Date('2026-12-07T11:00:00Z'),
+        });
+
+        await expect(guard.canActivate(criarContexto(criarRequisicao('Bearer token-antigo')))).rejects.toThrow(
+            'sessão encerrada, entre novamente',
+        );
+    });
+
+    it('libera token emitido depois do último logout', async () => {
+        const guard = criarGuard({
+            emitidoEm: new Date('2026-12-07T12:00:00Z'),
+            sessaoValidaDesde: new Date('2026-12-07T11:00:00Z'),
+        });
+
+        await expect(guard.canActivate(criarContexto(criarRequisicao('Bearer token-novo')))).resolves.toBe(true);
     });
 });

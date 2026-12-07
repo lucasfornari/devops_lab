@@ -1,5 +1,14 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
+import {
+    ApiBearerAuth,
+    ApiCreatedResponse,
+    ApiNoContentResponse,
+    ApiOkResponse,
+    ApiOperation,
+    ApiTags,
+    ApiTooManyRequestsResponse,
+} from '@nestjs/swagger';
+import { ThrottlerGuard } from '@nestjs/throttler';
 
 import { UsuarioDto } from '../usuarios/dto/usuario-resposta.dto';
 import { RotaPublica, UsuarioAtual } from './autenticacao.decorators';
@@ -16,6 +25,8 @@ export class AutenticacaoController {
 
     @Post('registrar')
     @RotaPublica()
+    @UseGuards(ThrottlerGuard)
+    @ApiTooManyRequestsResponse({ description: 'Muitas tentativas seguidas do mesmo IP' })
     @ApiOperation({ summary: 'Cria uma conta com papel USUARIO e devolve o token' })
     @ApiCreatedResponse({ type: AutenticacaoRespostaDto })
     registrar(@Body() dados: RegistrarDto) {
@@ -25,10 +36,21 @@ export class AutenticacaoController {
     @Post('login')
     @HttpCode(200)
     @RotaPublica()
+    @UseGuards(ThrottlerGuard)
+    @ApiTooManyRequestsResponse({ description: 'Muitas tentativas seguidas do mesmo IP' })
     @ApiOperation({ summary: 'Autentica com email e senha e devolve o token' })
     @ApiOkResponse({ type: AutenticacaoRespostaDto })
     login(@Body() dados: LoginDto) {
         return this.authService.login(dados);
+    }
+
+    @Post('logout')
+    @HttpCode(204)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Encerra a sessão: o token atual e os anteriores deixam de valer' })
+    @ApiNoContentResponse()
+    logout(@UsuarioAtual() usuario: UsuarioAutenticado) {
+        return this.authService.encerrarSessoes(usuario.id);
     }
 
     @Get('me')

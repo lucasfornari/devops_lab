@@ -36,6 +36,8 @@ export const ROTULOS_ACAO: Record<AcaoAuditoria, string> = {
   ATUALIZAR: 'Alteração',
   EXCLUIR: 'Exclusão',
   ACESSO_NEGADO: 'Acesso negado',
+  LOGOUT: 'Logout',
+  TENTATIVAS_EXCEDIDAS: 'Tentativas excedidas',
 }
 
 export const SEVERIDADE_ACAO: Record<AcaoAuditoria, Severidade> = {
@@ -46,6 +48,8 @@ export const SEVERIDADE_ACAO: Record<AcaoAuditoria, Severidade> = {
   ATUALIZAR: 'warn',
   EXCLUIR: 'danger',
   ACESSO_NEGADO: 'danger',
+  LOGOUT: 'secondary',
+  TENTATIVAS_EXCEDIDAS: 'danger',
 }
 
 export const ROTULOS_EVENTO: Record<TipoEvento, string> = {

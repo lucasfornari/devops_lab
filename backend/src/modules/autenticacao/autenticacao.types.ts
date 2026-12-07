@@ -8,6 +8,7 @@ export interface UsuarioAutenticado {
 
 export interface DadosDoToken {
     id: number;
+    iat?: number;
 }
 
 export interface RequisicaoAutenticada {

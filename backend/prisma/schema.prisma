@@ -21,6 +21,8 @@ enum AcaoAuditoria {
   ATUALIZAR
   EXCLUIR
   ACESSO_NEGADO
+  LOGOUT
+  TENTATIVAS_EXCEDIDAS
 }
 
 enum StatusChamado {
@@ -31,12 +33,14 @@ enum StatusChamado {
 }
 
 model Usuario {
-  id        Int      @id @default(autoincrement())
-  nome      String
-  email     String   @unique
-  senhaHash String   @map("senha_hash")
-  papel     Papel    @default(USUARIO)
-  criadoEm  DateTime @default(now()) @map("criado_em")
+  id                Int       @id @default(autoincrement())
+  nome              String
+  email             String    @unique
+  senhaHash         String    @map("senha_hash")
+  papel             Papel     @default(USUARIO)
+  criadoEm          DateTime  @default(now()) @map("criado_em")
+  // Tokens emitidos antes desta data são recusados (logout invalida todas as sessões do usuário).
+  sessaoValidaDesde DateTime? @map("sessao_valida_desde")
 
   chamadosAbertos     Chamado[]      @relation("ChamadosSolicitados")
   chamadosResponsavel Chamado[]      @relation("ChamadosResponsavel")

@@ -29,7 +29,9 @@ async function entrar() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: email.value, senha: senha.value }),
     })
-    if (!r.ok) throw new Error(r.status === 401 ? 'Credenciais inválidas.' : 'Não foi possível entrar.')
+    if (r.status === 401) throw new Error('Credenciais inválidas.')
+    if (r.status === 429) throw new Error('Muitas tentativas seguidas. Aguarde um minuto e tente de novo.')
+    if (!r.ok) throw new Error('Não foi possível entrar.')
     const d: AuthResposta = await r.json()
     auth.iniciarSessao(d)
     const destino = route.query.redirecionar

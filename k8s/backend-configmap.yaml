@@ -10,3 +10,4 @@ data:
   PGHOST: postgres
   PGPORT: "5432"
   JWT_EXPIRACAO: 8h
+  LIMITE_LOGIN_POR_MINUTO: "5"

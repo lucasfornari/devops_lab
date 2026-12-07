@@ -20,8 +20,8 @@ const itensUsuario = computed<MenuItem[]>(() => [
   { label: 'Sair', icon: 'pi pi-sign-out', command: sair },
 ])
 
-function sair() {
-  auth.sair()
+async function sair() {
+  await auth.encerrarSessao()
   router.push({ name: 'login' })
 }
 </script>
