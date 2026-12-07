@@ -25,6 +25,14 @@ export async function criarUsuario(app: NestExpressApplication, email: string, p
     });
 }
 
+export function garantirPrioridadePadrao(app: NestExpressApplication) {
+    return app.get(PrismaService).prioridade.upsert({
+        where: { nome: 'Média' },
+        update: {},
+        create: { nome: 'Média', nivel: 2, padrao: true },
+    });
+}
+
 export async function fazerLogin(app: NestExpressApplication, email: string): Promise<string> {
     const resposta = await request(app.getHttpServer())
         .post('/api/auth/login')

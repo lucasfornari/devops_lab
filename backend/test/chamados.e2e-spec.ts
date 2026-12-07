@@ -2,8 +2,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { Papel, StatusChamado } from '@prisma/client';
 import request from 'supertest';
 
-import { PrismaService } from '../src/shared/prisma/prisma.service';
-import { criarAplicacao, criarUsuario, fazerLogin } from './utilitarios';
+import { criarAplicacao, criarUsuario, fazerLogin, garantirPrioridadePadrao } from './utilitarios';
 
 // Regras de escopo por papel: USUARIO só enxerga os próprios chamados; AGENTE/ADMIN atendem todos.
 describe('Chamados (e2e)', () => {
@@ -15,7 +14,7 @@ describe('Chamados (e2e)', () => {
 
     beforeAll(async () => {
         app = await criarAplicacao();
-        await app.get(PrismaService).prioridade.create({ data: { nome: 'Média', nivel: 2, padrao: true } });
+        await garantirPrioridadePadrao(app);
 
         await criarUsuario(app, 'carla@teste.dev', Papel.USUARIO);
         await criarUsuario(app, 'diego@teste.dev', Papel.USUARIO);

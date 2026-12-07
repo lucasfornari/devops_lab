@@ -1,4 +1,4 @@
-import type { AcaoAuditoria, Papel, StatusChamado } from '@/types'
+import type { AcaoAuditoria, Papel, StatusChamado, TipoEvento } from '@/types'
 
 type Severidade = 'secondary' | 'success' | 'info' | 'warn' | 'danger' | 'contrast'
 
@@ -46,6 +46,13 @@ export const SEVERIDADE_ACAO: Record<AcaoAuditoria, Severidade> = {
   ATUALIZAR: 'warn',
   EXCLUIR: 'danger',
   ACESSO_NEGADO: 'danger',
+}
+
+export const ROTULOS_EVENTO: Record<TipoEvento, string> = {
+  CHAMADO_CRIADO: 'Novo chamado',
+  CHAMADO_ATUALIZADO: 'Chamado atualizado',
+  CHAMADO_EXCLUIDO: 'Chamado excluído',
+  COMENTARIO_ADICIONADO: 'Novo comentário',
 }
 
 export const ROTULOS_ENTIDADE: Record<string, string> = {

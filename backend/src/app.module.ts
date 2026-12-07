@@ -6,6 +6,7 @@ import { SaudeController } from './saude.controller';
 import { AuditoriaModule } from './modules/auditoria/auditoria.module';
 import { AutenticacaoModule } from './modules/autenticacao/autenticacao.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { EventosModule } from './modules/eventos/eventos.module';
 import { PrioridadesModule } from './modules/prioridades/prioridades.module';
 import { TiposModule } from './modules/tipos/tipos.module';
 import { FiltroDeErros } from './shared/filtros/filtro-de-erros';
@@ -20,6 +21,7 @@ import { UsuariosModule } from './modules/usuarios/usuarios.module';
         ConfigModule.forRoot({ isGlobal: true, validate: validarVariaveisDeAmbiente }),
         PrismaModule,
         AuditoriaModule,
+        EventosModule,
         AutenticacaoModule,
         UsuariosModule,
         CategoriasModule,

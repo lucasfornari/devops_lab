@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import ProgressSpinner from 'primevue/progressspinner'
@@ -7,6 +7,7 @@ import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
 import { adicionarComentario, buscarChamado, excluirChamado } from '@/services/chamados'
 import { useAuthStore } from '@/stores/auth'
+import { useEventosStore } from '@/stores/eventos'
 import type { Chamado } from '@/types'
 import { mensagemDeErro } from '@/utils/erros'
 import { podeEditarChamado, podeExcluirChamado } from '@/utils/permissoes'
@@ -21,6 +22,7 @@ import PainelAtendimento from '@/components/PainelAtendimento.vue'
 const props = defineProps<{ id: string }>()
 const router = useRouter()
 const auth = useAuthStore()
+const eventos = useEventosStore()
 const confirm = useConfirm()
 const toast = useToast()
 
@@ -34,8 +36,8 @@ const excluindo = ref(false)
 const podeEditar = computed(() => !!chamado.value && podeEditarChamado(chamado.value, auth.usuario))
 const podeExcluir = computed(() => !!chamado.value && podeExcluirChamado(chamado.value, auth.usuario))
 
-async function carregar() {
-  carregando.value = true
+async function carregar(mostrarCarregando = true) {
+  carregando.value = mostrarCarregando
   erro.value = ''
   try {
     chamado.value = await buscarChamado(Number(props.id))
@@ -89,6 +91,18 @@ async function enviarComentario() {
 }
 
 onMounted(carregar)
+
+watch(
+  () => eventos.ultimo,
+  (evento) => {
+    if (evento?.chamadoId !== Number(props.id) || evento.autorId === auth.usuario?.id) return
+    if (evento.tipo === 'CHAMADO_EXCLUIDO') {
+      router.push({ name: 'chamados' })
+      return
+    }
+    carregar(false)
+  },
+)
 </script>
 
 <template>

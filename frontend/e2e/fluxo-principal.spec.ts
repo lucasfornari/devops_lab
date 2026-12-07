@@ -12,7 +12,7 @@ async function entrar(pagina: Page, email: string, senha: string) {
 }
 
 // Fluxo principal do sistema: o usuário abre um chamado e o atendente responde.
-test('usuário abre um chamado e o atendente responde', async ({ browser }) => {
+test('usuário abre um chamado e vê a resposta do atendente em tempo real', async ({ browser }) => {
   const sufixo = Date.now()
   const email = `usuario${sufixo}@teste.dev`
   const titulo = `Computador não liga ${sufixo}`
@@ -46,7 +46,8 @@ test('usuário abre um chamado e o atendente responde', async ({ browser }) => {
   await atendente.getByRole('button', { name: 'Comentar' }).click()
   await expect(atendente.getByText('Já estamos verificando, aguarde.')).toBeVisible()
 
-  await usuario.reload()
+  // Sem recarregar a página: o comentário chega ao usuário em tempo real (SSE).
+  await expect(usuario.getByText('Novo comentário')).toBeVisible()
   await expect(usuario.getByText('Já estamos verificando, aguarde.')).toBeVisible()
   await expect(usuario.getByText('Em andamento').first()).toBeVisible()
 })

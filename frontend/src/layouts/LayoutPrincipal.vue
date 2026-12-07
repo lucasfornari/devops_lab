@@ -1,12 +1,35 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import Drawer from 'primevue/drawer'
+import { useToast } from 'primevue/usetoast'
+import { useAuthStore } from '@/stores/auth'
+import { useEventosStore } from '@/stores/eventos'
+import { ROTULOS_EVENTO } from '@/utils/rotulos'
 import AppMenu from '@/components/layout/AppMenu.vue'
 import AppTopbar from '@/components/layout/AppTopbar.vue'
 
 const route = useRoute()
+const auth = useAuthStore()
+const eventos = useEventosStore()
+const toast = useToast()
 const menuMovelAberto = ref(false)
+
+onMounted(eventos.conectar)
+onUnmounted(eventos.desconectar)
+
+watch(
+  () => eventos.ultimo,
+  (evento) => {
+    if (!evento || evento.autorId === auth.usuario?.id) return
+    toast.add({
+      severity: 'info',
+      summary: ROTULOS_EVENTO[evento.tipo],
+      detail: `#${evento.chamadoId} · ${evento.titulo}`,
+      life: 5000,
+    })
+  },
+)
 
 watch(
   () => route.fullPath,

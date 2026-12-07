@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/eventos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stream SSE com as mudanças nos chamados que o usuário pode ver */
+        get: operations["EventosController_acompanhar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/registrar": {
         parameters: {
             query?: never;
@@ -373,6 +390,17 @@ export interface components {
             pagina: number;
             tamanho: number;
         };
+        /** @enum {string} */
+        TipoEvento: "CHAMADO_CRIADO" | "CHAMADO_ATUALIZADO" | "CHAMADO_EXCLUIDO" | "COMENTARIO_ADICIONADO";
+        EventoChamadoDto: {
+            tipo: components["schemas"]["TipoEvento"];
+            chamadoId: number;
+            titulo: string;
+            solicitanteId: number;
+            responsavelId?: number | null;
+            /** @description Quem fez a alteração */
+            autorId: number;
+        };
         RegistrarDto: {
             nome: string;
             email: string;
@@ -631,6 +659,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginaLogsDto"];
+                };
+            };
+        };
+    };
+    EventosController_acompanhar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["EventoChamadoDto"];
                 };
             };
         };
