@@ -3,3 +3,6 @@ dist/
 .env
 .env.local
 
+
+# Dumps do banco (têm hashes de senha, não versionar)
+backups/
