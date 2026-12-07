@@ -25,6 +25,7 @@ npx prisma migrate dev --name x  # cria + aplica uma migration (precisa de Postg
 npm run dev                      # ts-node — sem hot reload, reinicie após mudar o código
 npx tsc --noEmit                 # type-check
 npm test                         # testes unitários (Jest, *.spec.ts ao lado do código)
+npm run test:e2e                 # e2e com Supertest (test/); DATABASE_URL precisa terminar em _teste
 npm run seed                     # categorias padrão + primeiro ADMIN (ADMIN_EMAIL/ADMIN_SENHA)
 npm run build && npm start       # build de produção + rodar o compilado
 docker compose exec backend npx prisma studio   # inspecionar dados (com a stack no ar)
@@ -38,6 +39,7 @@ npm install
 npm run dev      # servidor do Vite com HMR
 npm run build    # type-check (vue-tsc) + build de produção em dist/
 npm run lint     # oxlint + eslint, ambos com --fix
+npm run test:e2e # Playwright (e2e/) contra a stack no ar em :8080 (E2E_URL muda)
 npm run gerar:tipos  # regenera src/types/api.d.ts do Swagger (/api/docs-json, stack no ar)
 ```
 
@@ -74,10 +76,13 @@ docker build -f devops/nginx/Dockerfile.prod -t projeto-nginx:latest .  # builda
 docker build -t projeto-backend:latest ./backend --target prod
 ```
 
-Validação: testes unitários do backend (`npm test`, sem e2e), type-check
+Validação: testes unitários do backend (`npm test`), e2e da API
+(`npm run test:e2e`, Supertest), e2e da interface (Playwright), type-check
 (`tsc`/`vue-tsc`), lint e a aplicação em funcionamento via Compose/k8s. O
-mesmo roda no GitHub Actions (`.github/workflows/ci.yml`); `release.yml` cria a
-GitHub Release ao enviar uma tag `vX.Y.Z` e `mensagem-push.yml` só ecoa o push
+mesmo roda no GitHub Actions (`.github/workflows/ci.yml`; o job `e2e` sobe a
+stack com Compose); `release.yml` publica as imagens no GHCR
+(`ghcr.io/<dono>/projeto-{backend,nginx}:<versão>`) e cria a GitHub Release
+com tag e digest ao enviar uma tag `vX.Y.Z`; `mensagem-push.yml` só ecoa o push
 (tarefas da aula 4). Branches: `main` (produção) ← `homolog` (integração) ←
 `feature/*`; commits em Conventional Commits.
 
@@ -85,7 +90,7 @@ GitHub Release ao enviar uma tag `vX.Y.Z` e `mensagem-push.yml` só ecoa o push
 
 ### Backend — módulos por domínio, não por camada técnica
 
-`backend/src/modules/{autenticacao,usuarios,categorias,prioridades,tipos,chamados,dashboard,auditoria}/`, cada um com
+`backend/src/modules/{autenticacao,usuarios,categorias,prioridades,tipos,chamados,dashboard,auditoria,eventos}/`, cada um com
 `*.module.ts` → `*.controller.ts` → `*.service.ts` e `dto/` para validação de
 entrada. Regras transversais ficam em `backend/src/shared/`: `PrismaService`
 (única instância do client do banco, via DI), `validarVariaveisDeAmbiente` (o boot falha se
@@ -93,6 +98,8 @@ faltar `DATABASE_URL`/`JWT_SECRET`), `validacao/campos-visuais.ts` (`@IsCor`/`@I
 e `FiltroDeErros` (registrado como `APP_FILTER`, com DI; converte exceções do Nest e
 erros conhecidos do Prisma — `P2025`/`P2002`/`P2003` — em respostas
 `{ status: 'error', message }` e registra 401/403 na auditoria).
+`configurar-aplicacao.ts` (prefixo `/api`, `ValidationPipe`, `trust proxy`) é usado
+pelo `main.ts` e pelos testes e2e, para os dois subirem a API igual.
 `main.ts` chama `enableShutdownHooks()` (graceful shutdown no SIGTERM do k8s) e
 as imagens de produção têm `HEALTHCHECK` em `/api/health`.
 
@@ -129,6 +136,30 @@ abrir chamado alheio (`buscarOuFalhar`) gera `ACESSO_NEGADO` e responde 404.
 Rota nova que muda dado já é auditada sem fazer nada; para uma descrição
 melhor, adicione o recurso em `NOMES_ENTIDADE` no interceptor e em
 `ROTULOS_ENTIDADE` no front.
+
+### Tempo real (`eventos/`)
+
+`GET /api/eventos` é um stream SSE (`@Sse()`), protegido pelo guard como as
+outras rotas. `ChamadosService` chama `EventosService.publicar(...)` depois de
+criar/editar/excluir/comentar/mudar status ou responsável; `publicar` faz
+`pg_notify` no canal `eventos_chamados` (nunca lança). Cada réplica mantém uma
+conexão `pg` própria com `LISTEN` (reconecta sozinha) e repassa o aviso aos
+seus clientes — é assim que um evento gravado no pod B chega a quem está
+conectado no pod A, sem Redis. O controller filtra por papel (`USUARIO` só
+recebe eventos com o próprio `solicitanteId`), manda `ping` a cada 25 s e
+encerra os streams no shutdown (`encerrado$`). No front, `stores/eventos.ts`
+lê o stream com `fetch` (o `EventSource` não manda `Authorization`), é ligada
+pelo `LayoutPrincipal` (que mostra o toast quando `autorId` não é o usuário
+atual) e as views de lista/detalhe observam `eventos.ultimo` para recarregar.
+Evento novo: adicione em `TipoEvento` (DTO) e em `ROTULOS_EVENTO` no front.
+
+### Testes e2e
+
+`backend/test/`: `preparar-banco.ts` (globalSetup) recusa banco cujo nome não
+termine em `_teste`, roda `migrate deploy` e faz `TRUNCATE` de tudo;
+`utilitarios.ts` sobe a API com `Test.createTestingModule` +
+`configurarAplicacao`. `frontend/e2e/`: Playwright contra a stack no ar, com
+dois contextos de navegador (usuário e atendente).
 
 ### Chamados, prioridades e tipos
 

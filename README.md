@@ -93,6 +93,26 @@ Documentação da API (Swagger): `http://localhost:8080/api/docs`.
 `categoriaId` e `ordenar` (`RECENTES` | `PRIORIDADE`). No front, os filtros
 extras ficam no botão discreto de filtro ao lado da busca.
 
+### Atualização em tempo real
+
+Quando alguém cria, edita, exclui ou comenta um chamado, as outras pessoas que
+podem vê-lo recebem a mudança na hora, sem recarregar a página: a lista e o
+detalhe se atualizam e aparece um aviso (toast).
+
+- **SSE (Server-Sent Events)**: o navegador abre `GET /api/eventos` e a conexão
+  fica aberta recebendo eventos. É HTTP comum, então passa pelo nginx e pelo
+  Ingress sem configuração especial (o Nest envia `X-Accel-Buffering: no` para o
+  nginx não segurar a resposta, e um `ping` a cada 25 s evita que o proxy feche
+  a conexão parada). O front lê o stream com `fetch`, porque o `EventSource`
+  do navegador não envia o header `Authorization`.
+- **Várias réplicas**: com o HPA, o usuário pode estar conectado no pod A
+  enquanto a alteração acontece no pod B. Para o evento chegar mesmo assim, os
+  pods usam o próprio Postgres como canal: quem grava faz `NOTIFY` e todos os
+  pods, que fazem `LISTEN` no mesmo canal, repassam o aviso aos seus
+  navegadores. Assim não é preciso um serviço extra (como Redis) no cluster.
+- **Escopo**: `USUARIO` só recebe eventos dos próprios chamados; `AGENTE` e
+  `ADMIN` recebem todos — a mesma regra da listagem.
+
 ## Estrutura de pastas
 
 ```
@@ -117,10 +137,12 @@ projeto/
 │   │   ├── seed.ts          # Categorias, prioridades e tipos padrão + primeiro ADMIN (idempotente)
 │   │   └── migrations/      # Histórico de migrations (gerado via `prisma migrate dev`)
 │   └── src/
-│       ├── modules/         # autenticacao/, usuarios/, categorias/, prioridades/, tipos/, chamados/, dashboard/, auditoria/
+│       ├── modules/         # autenticacao/, usuarios/, categorias/, prioridades/, tipos/, chamados/, dashboard/, auditoria/, eventos/
 │       ├── shared/          # PrismaService, filtro global de erros e validação das variáveis de ambiente
 │       ├── app.module.ts
+│       ├── configurar-aplicacao.ts  # prefixo /api, validação e proxy (usado pelo main e pelos testes e2e)
 │       └── main.ts          # bootstrap + Swagger em /api/docs
+│   └── test/                # testes e2e da API (Supertest) com banco próprio *_teste
 ├── frontend/
 │   ├── Dockerfile           # Multi-stage: dev (servidor do Vite) e build (gera dist/)
 │   └── src/
@@ -181,9 +203,39 @@ Para rodar o seed manualmente: `docker compose exec backend npm run seed`.
 
 ## Testes e tipos do front
 
+| Tipo | Ferramenta | Onde | O que cobre |
+|---|---|---|---|
+| Unitário | Jest | `backend/src/**/*.spec.ts` | Regras dos services e guards, com o banco simulado |
+| E2E da API | Jest + Supertest | `backend/test/*.e2e-spec.ts` | Requisições HTTP reais contra a API e um Postgres de teste |
+| E2E da interface | Playwright | `frontend/e2e/*.spec.ts` | O fluxo principal no navegador, passando pelo nginx |
+
 ```bash
-cd backend && npm test              # testes unitários (Jest, *.spec.ts ao lado do código)
+cd backend && npm test              # testes unitários
 cd frontend && npm run gerar:tipos  # regenera src/types/api.d.ts a partir de /api/docs-json (stack no ar)
+```
+
+**E2E da API (Supertest).** Seguem o roteiro do laboratório da aula de JWT
+(sem token → 401, login → token, token válido → 200, token alterado ou
+expirado → 401), as regras de papel dos chamados e o tempo real com **duas
+instâncias da API ao mesmo tempo**, simulando duas réplicas do backend. Usam
+um banco separado, que é esvaziado antes de cada execução — por segurança, o
+nome dele precisa terminar em `_teste`:
+
+```bash
+docker run -d --rm --name pg-teste -e POSTGRES_PASSWORD=postgres -p 55432:5432 postgres:16.16-alpine3.24
+cd backend
+DATABASE_URL=postgresql://postgres:postgres@localhost:55432/chamados_teste npm run test:e2e
+```
+
+**E2E da interface (Playwright).** Rodam contra a stack no ar (Compose ou
+Kubernetes) em `http://localhost:8080`: um usuário abre um chamado, o atendente
+muda o status e comenta, e o usuário vê a resposta chegar sem recarregar a
+página.
+
+```bash
+cd frontend
+npx playwright install chromium   # só na primeira vez
+npm run test:e2e                  # E2E_URL, E2E_ADMIN_EMAIL e E2E_ADMIN_SENHA mudam os padrões
 ```
 
 Ao mudar um DTO ou uma resposta da API, regenere os tipos e commite o
@@ -587,13 +639,34 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-Ao enviar uma tag `v*.*.*`, o workflow `release.yml` escreve uma mensagem e cria
-a **GitHub Release** com as notas geradas a partir dos PRs/commits.
+Ao enviar uma tag `v*.*.*`, o workflow `release.yml`:
+
+1. builda as imagens de produção e publica no **GitHub Container Registry**
+   (`ghcr.io/<dono>/projeto-backend` e `ghcr.io/<dono>/projeto-nginx`), com a
+   versão da tag (ex.: `1.2.0`) e `latest`;
+2. cria a **GitHub Release** com as notas geradas a partir dos PRs/commits,
+   mais uma tabela com a **tag** e o **digest** de cada imagem — a tag é um nome
+   amigável que pode mudar; o digest identifica exatamente a imagem publicada.
+
+É o fluxo da aula 9: GitHub Actions → build → registry → Deployment. Para levar
+uma versão publicada ao cluster com rolling update (e voltar, se der errado):
+
+```bash
+kubectl set image deployment/backend backend=ghcr.io/<dono>/projeto-backend:1.2.0
+kubectl set image deployment/projeto-nginx nginx=ghcr.io/<dono>/projeto-nginx:1.2.0
+kubectl rollout status deployment/backend
+kubectl rollout undo deployment/backend   # volta para a versão anterior
+```
+
+Se o pacote estiver privado no GitHub, deixe-o público em *Packages → Package
+settings* ou crie um `imagePullSecret` para o cluster conseguir baixar a imagem.
+O script `1 - iniciar_kubernetes.sh` continua buildando as imagens localmente
+(`:latest`), sem depender do registry.
 
 ## CI/CD (GitHub Actions)
 
 | Workflow | Quando roda | O que faz |
 |---|---|---|
-| `ci.yml` | push em `main`/`homolog`, pull requests, manual | Verifica o README; backend: `npm ci`, `prisma generate`, `tsc`, testes e build; frontend: oxlint, eslint, `vue-tsc` e build; depois builda as imagens Docker e valida os YAMLs de `k8s/` |
+| `ci.yml` | push em `main`/`homolog`, pull requests, manual | Verifica o README; backend: `npm ci`, `prisma generate`, `tsc`, testes unitários, e2e com Supertest (Postgres como service do job) e build; frontend: oxlint, eslint, `vue-tsc` e build; e2e: sobe a stack com Compose e roda o Playwright (relatório anexado se falhar); depois builda as imagens Docker e valida os YAMLs de `k8s/` |
 | `mensagem-push.yml` | todo push | Escreve quem fez o push, a branch e o commit |
-| `release.yml` | push de tag `v*.*.*` | Escreve a mensagem da tag e cria a GitHub Release |
+| `release.yml` | push de tag `v*.*.*` | Publica as imagens no GHCR com a versão da tag e cria a GitHub Release com tag e digest das imagens |
