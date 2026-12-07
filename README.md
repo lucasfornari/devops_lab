@@ -1,4 +1,4 @@
-# Projeto
+# Projeto Lucas e Vitor
 
 Sistema de abertura de chamados (helpdesk) com 3 camadas, cada uma no seu
 próprio container/pod:
@@ -305,6 +305,16 @@ Acesso local (tudo através do nginx, porta única):
 > Vite direto em `http://localhost:5173` (o `docker-compose.yml` não publica
 > essa porta por padrão; adicione `ports: ["5173:5173"]` ao serviço
 > `frontend` se quiser isso).
+
+Para testar as **imagens de produção** (as mesmas do Kubernetes e do GHCR:
+backend compilado e nginx servindo o build do frontend) sem cluster, use o
+`docker-compose.prod.yml`. Ele usa a mesma porta 8080 (a variável
+`PORTA_HTTP` muda), então não suba junto com o de dev:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build --wait
+docker compose -f docker-compose.prod.yml down -v
+```
 
 ---
 
@@ -712,6 +722,6 @@ O script `1 - iniciar_kubernetes.sh` continua buildando as imagens localmente
 
 | Workflow | Quando roda | O que faz |
 |---|---|---|
-| `ci.yml` | push em `main`/`homolog`, pull requests, manual | Verifica o README; backend: `npm ci`, `prisma generate`, `tsc`, testes unitários, e2e com Supertest (Postgres como service do job) e build; frontend: oxlint, eslint, `vue-tsc` e build; e2e: sobe a stack com Compose e roda o Playwright (relatório anexado se falhar); depois builda as imagens Docker e valida os YAMLs de `k8s/` |
+| `ci.yml` | push em `main`/`homolog`, pull requests, manual | Verifica o README; backend: `npm ci`, `prisma generate`, `tsc`, testes unitários, e2e com Supertest (Postgres como service do job) e build; frontend: oxlint, eslint, `vue-tsc` e build; e2e: sobe a stack de produção (`docker-compose.prod.yml`) e roda o Playwright (relatório anexado se falhar); depois builda as imagens Docker e valida os manifests de `k8s/` contra o schema do Kubernetes com o `kubeconform` |
 | `mensagem-push.yml` | todo push | Escreve quem fez o push, a branch e o commit |
 | `release.yml` | push de tag `v*.*.*` | Publica as imagens no GHCR com a versão da tag e cria a GitHub Release com tag e digest das imagens |
