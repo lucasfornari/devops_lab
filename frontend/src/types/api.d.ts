@@ -457,7 +457,7 @@ export interface components {
         CriarChamadoDto: {
             titulo: string;
             descricao: string;
-            /** @description Sem valor usa a prioridade padrão */
+            /** @description Só AGENTE/ADMIN; sem valor usa a prioridade padrão */
             prioridadeId?: number;
             tipoId?: number;
             categoriaId?: number;
@@ -523,7 +523,7 @@ export interface components {
         AtualizarChamadoDto: {
             titulo?: string;
             descricao?: string;
-            /** @description Sem valor usa a prioridade padrão */
+            /** @description Só AGENTE/ADMIN; sem valor usa a prioridade padrão */
             prioridadeId?: number;
             /** @description null remove a categoria */
             categoriaId?: number | null;

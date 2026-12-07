@@ -11,6 +11,7 @@ import { listarCategorias } from '@/services/categorias'
 import { atualizarChamado, buscarChamado, criarChamado } from '@/services/chamados'
 import { listarPrioridades } from '@/services/prioridades'
 import { listarTipos } from '@/services/tipos'
+import { useAuthStore } from '@/stores/auth'
 import type { Categoria, Prioridade, TipoChamado } from '@/types'
 import { mensagemDeErro } from '@/utils/erros'
 import AlertError from '@/components/AlertError.vue'
@@ -18,6 +19,7 @@ import AlertError from '@/components/AlertError.vue'
 const props = defineProps<{ id?: string }>()
 const router = useRouter()
 const toast = useToast()
+const auth = useAuthStore()
 
 const idEdicao = computed(() => (props.id ? Number(props.id) : null))
 const destinoAoSair = computed(() =>
@@ -65,7 +67,7 @@ async function salvar() {
   const dados = {
     titulo: titulo.value,
     descricao: descricao.value,
-    prioridadeId: prioridadeId.value ?? undefined,
+    prioridadeId: auth.ehEquipeSuporte ? (prioridadeId.value ?? undefined) : undefined,
   }
 
   const chamado = idEdicao.value
@@ -136,7 +138,7 @@ async function enviar() {
         />
       </div>
 
-      <div class="flex flex-col gap-2">
+      <div v-if="auth.ehEquipeSuporte" class="flex flex-col gap-2">
         <span id="rotulo-prioridade" class="font-medium">Prioridade</span>
         <SelectButton
           v-model="prioridadeId"
