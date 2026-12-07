@@ -84,8 +84,9 @@ docker build -t projeto-backend:latest ./backend --target prod
 Validação: testes unitários do backend (`npm test`), e2e da API
 (`npm run test:e2e`, Supertest), e2e da interface (Playwright), type-check
 (`tsc`/`vue-tsc`), lint e a aplicação em funcionamento via Compose/k8s. O
-mesmo roda no GitHub Actions (`.github/workflows/ci.yml`; o job `e2e` sobe a
-stack com Compose); `release.yml` publica as imagens no GHCR
+mesmo roda no GitHub Actions (`.github/workflows/ci.yml`; o job `e2e` sobe as
+imagens de produção com o `docker-compose.prod.yml`, e os manifests passam pelo
+`kubeconform`); `release.yml` publica as imagens no GHCR
 (`ghcr.io/<dono>/projeto-{backend,nginx}:<versão>`) e cria a GitHub Release
 com tag e digest ao enviar uma tag `vX.Y.Z`; `mensagem-push.yml` só ecoa o push
 (tarefas da aula 4). Branches: `main` (produção) ← `homolog` (integração) ←
