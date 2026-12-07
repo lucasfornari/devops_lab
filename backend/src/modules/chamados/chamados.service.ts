@@ -1,18 +1,24 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { Chamado, Papel, Prisma, StatusChamado } from '@prisma/client';
+import { AcaoAuditoria, Chamado, Papel, Prisma, StatusChamado } from '@prisma/client';
 
 import { PrismaService } from '../../shared/prisma/prisma.service';
-import { UsuarioAutenticado } from '../auth/auth.types';
+import { AuditoriaService } from '../auditoria/auditoria.service';
+import { UsuarioAutenticado } from '../autenticacao/autenticacao.types';
+import { PrioridadesService } from '../prioridades/prioridades.service';
 import { AtualizarChamadoDto } from './dto/atualizar-chamado.dto';
 import { AtualizarResponsavelDto } from './dto/atualizar-responsavel.dto';
 import { AtualizarStatusDto } from './dto/atualizar-status.dto';
 import { CriarChamadoDto } from './dto/criar-chamado.dto';
 import { CriarComentarioDto } from './dto/criar-comentario.dto';
-import { FiltroAtribuicao, ListarChamadosDto } from './dto/listar-chamados.dto';
+import { FiltroAtribuicao, ListarChamadosDto, OrdemChamados } from './dto/listar-chamados.dto';
 
 const usuarioResumido = { id: true, nome: true, email: true } as const;
+const STATUS_CONCLUIDOS: StatusChamado[] = [StatusChamado.RESOLVIDO, StatusChamado.FECHADO];
+
 const incluirPadrao = {
     categoria: true,
+    prioridade: true,
+    tipo: true,
     solicitante: { select: usuarioResumido },
     responsavel: { select: usuarioResumido },
 } satisfies Prisma.ChamadoInclude;
@@ -26,14 +32,19 @@ const incluirDetalhe = {
 
 @Injectable()
 export class ChamadosService {
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(
+        private readonly prisma: PrismaService,
+        private readonly prioridades: PrioridadesService,
+        private readonly auditoria: AuditoriaService,
+    ) {}
 
-    criar(usuario: UsuarioAutenticado, dados: CriarChamadoDto) {
+    async criar(usuario: UsuarioAutenticado, dados: CriarChamadoDto) {
         return this.prisma.chamado.create({
             data: {
                 titulo: dados.titulo,
                 descricao: dados.descricao,
-                prioridade: dados.prioridade,
+                prioridadeId: dados.prioridadeId ?? (await this.prioridades.idPadrao()),
+                tipoId: dados.tipoId,
                 categoriaId: dados.categoriaId,
                 solicitanteId: usuario.id,
             },
@@ -41,10 +52,12 @@ export class ChamadosService {
         });
     }
 
-    listar(usuario: UsuarioAutenticado, filtros: ListarChamadosDto = {}) {
+    async listar(usuario: UsuarioAutenticado, filtros: ListarChamadosDto = {}) {
+        const pagina = filtros.pagina ?? 1;
+        const tamanho = filtros.tamanho ?? 20;
         const where: Prisma.ChamadoWhereInput = {
-            status: filtros.status,
-            prioridade: filtros.prioridade,
+            prioridadeId: filtros.prioridades?.length ? { in: filtros.prioridades } : undefined,
+            tipoId: filtros.tipoId,
             categoriaId: filtros.categoriaId,
         };
         if (!this.ehEquipeSuporte(usuario.papel)) {
@@ -62,11 +75,31 @@ export class ChamadosService {
                 { descricao: { contains: filtros.busca, mode: 'insensitive' } },
             ];
         }
-        return this.prisma.chamado.findMany({
-            where,
-            include: incluirPadrao,
-            orderBy: { criadoEm: 'desc' },
-        });
+        const whereComStatus = { ...where, status: filtros.status };
+
+        const [itens, total, contagem] = await this.prisma.$transaction([
+            this.prisma.chamado.findMany({
+                where: whereComStatus,
+                include: incluirPadrao,
+                orderBy:
+                    filtros.ordenar === OrdemChamados.PRIORIDADE
+                        ? [{ prioridade: { nivel: 'desc' } }, { criadoEm: 'desc' }, { id: 'desc' }]
+                        : [{ criadoEm: 'desc' }, { id: 'desc' }],
+                skip: (pagina - 1) * tamanho,
+                take: tamanho,
+            }),
+            this.prisma.chamado.count({ where: whereComStatus }),
+            this.prisma.chamado.groupBy({ by: ['status'], where, orderBy: { status: 'asc' }, _count: { _all: true } }),
+        ]);
+
+        const porStatus = Object.fromEntries(Object.values(StatusChamado).map((status) => [status, 0])) as Record<
+            StatusChamado,
+            number
+        >;
+        for (const item of contagem) {
+            porStatus[item.status] = typeof item._count === 'object' ? (item._count._all ?? 0) : 0;
+        }
+        return { itens, total, pagina, tamanho, porStatus };
     }
 
     buscarPorId(id: number, usuario: UsuarioAutenticado) {
@@ -83,7 +116,8 @@ export class ChamadosService {
             data: {
                 titulo: dados.titulo,
                 descricao: dados.descricao,
-                prioridade: dados.prioridade,
+                prioridadeId: dados.prioridadeId,
+                tipoId: dados.tipoId,
                 categoriaId: dados.categoriaId,
             },
             include: incluirPadrao,
@@ -99,10 +133,14 @@ export class ChamadosService {
     }
 
     async atualizarStatus(id: number, usuario: UsuarioAutenticado, dados: AtualizarStatusDto) {
-        await this.buscarOuFalhar(id, usuario);
+        const chamado = await this.buscarOuFalhar(id, usuario);
+        const concluido = STATUS_CONCLUIDOS.includes(dados.status);
         return this.prisma.chamado.update({
             where: { id },
-            data: { status: dados.status },
+            data: {
+                status: dados.status,
+                resolvidoEm: concluido ? (chamado.resolvidoEm ?? new Date()) : null,
+            },
             include: incluirPadrao,
         });
     }
@@ -134,7 +172,18 @@ export class ChamadosService {
     // Chamado de outra pessoa responde 404, e não 403, para não revelar que o id existe (IDOR).
     private async buscarOuFalhar(id: number, usuario: UsuarioAutenticado) {
         const chamado = await this.prisma.chamado.findUnique({ where: { id }, include: incluirDetalhe });
-        if (!chamado || (!this.ehEquipeSuporte(usuario.papel) && chamado.solicitanteId !== usuario.id)) {
+        if (!chamado) throw new NotFoundException('chamado não encontrado');
+        if (!this.ehEquipeSuporte(usuario.papel) && chamado.solicitanteId !== usuario.id) {
+            void this.auditoria.registrar({
+                acao: AcaoAuditoria.ACESSO_NEGADO,
+                entidade: 'chamados',
+                entidadeId: id,
+                descricao: `Tentou acessar o chamado #${id}, que pertence a outro usuário`,
+                usuarioId: usuario.id,
+                usuarioEmail: usuario.email,
+                sucesso: false,
+                status: 404,
+            });
             throw new NotFoundException('chamado não encontrado');
         }
         return chamado;

@@ -9,7 +9,6 @@ import {
     Patch,
     Post,
     Query,
-    UseGuards,
 } from '@nestjs/common';
 import {
     ApiBearerAuth,
@@ -21,14 +20,12 @@ import {
 } from '@nestjs/swagger';
 import { Papel } from '@prisma/client';
 
-import { Papeis, UsuarioAtual } from '../auth/auth.decorator';
-import { AutenticacaoGuard } from '../auth/auth.guard';
-import { PapeisGuard } from '../auth/papeis.guard';
-import { UsuarioAutenticado } from '../auth/auth.types';
+import { PermitirPapeis, UsuarioAtual } from '../autenticacao/autenticacao.decorators';
+import { UsuarioAutenticado } from '../autenticacao/autenticacao.types';
 import { AtualizarChamadoDto } from './dto/atualizar-chamado.dto';
 import { AtualizarResponsavelDto } from './dto/atualizar-responsavel.dto';
 import { AtualizarStatusDto } from './dto/atualizar-status.dto';
-import { ChamadoDto } from './dto/chamado-resposta.dto';
+import { ChamadoDto, PaginaChamadosDto } from './dto/chamado-resposta.dto';
 import { CriarChamadoDto } from './dto/criar-chamado.dto';
 import { CriarComentarioDto } from './dto/criar-comentario.dto';
 import { ListarChamadosDto } from './dto/listar-chamados.dto';
@@ -36,7 +33,6 @@ import { ChamadosService } from './chamados.service';
 
 @ApiTags('Chamados')
 @Controller('chamados')
-@UseGuards(AutenticacaoGuard, PapeisGuard)
 @ApiBearerAuth()
 export class ChamadosController {
     constructor(private readonly chamadosService: ChamadosService) {}
@@ -49,8 +45,8 @@ export class ChamadosController {
     }
 
     @Get()
-    @ApiOperation({ summary: 'Lista chamados com filtros; USUARIO vê só os próprios' })
-    @ApiOkResponse({ type: [ChamadoDto] })
+    @ApiOperation({ summary: 'Lista chamados paginados, com filtros; USUARIO vê só os próprios' })
+    @ApiOkResponse({ type: PaginaChamadosDto })
     listar(@UsuarioAtual() usuario: UsuarioAutenticado, @Query() filtros: ListarChamadosDto) {
         return this.chamadosService.listar(usuario, filtros);
     }
@@ -84,7 +80,7 @@ export class ChamadosController {
     @Patch(':id/status')
     @ApiOperation({ summary: 'Altera o status (AGENTE/ADMIN)' })
     @ApiOkResponse({ type: ChamadoDto })
-    @Papeis(Papel.AGENTE, Papel.ADMIN)
+    @PermitirPapeis(Papel.AGENTE, Papel.ADMIN)
     atualizarStatus(
         @Param('id', ParseIntPipe) id: number,
         @UsuarioAtual() usuario: UsuarioAutenticado,
@@ -96,7 +92,7 @@ export class ChamadosController {
     @Patch(':id/responsavel')
     @ApiOperation({ summary: 'Define o responsável (AGENTE só assume para si; ADMIN atribui a qualquer atendente)' })
     @ApiOkResponse({ type: ChamadoDto })
-    @Papeis(Papel.AGENTE, Papel.ADMIN)
+    @PermitirPapeis(Papel.AGENTE, Papel.ADMIN)
     atualizarResponsavel(
         @Param('id', ParseIntPipe) id: number,
         @UsuarioAtual() usuario: UsuarioAutenticado,

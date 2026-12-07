@@ -4,16 +4,38 @@ import {
     ExceptionFilter,
     HttpException,
     HttpStatus,
+    Injectable,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { AcaoAuditoria, Prisma } from '@prisma/client';
+
+import { AuditoriaService } from '../../modules/auditoria/auditoria.service';
+import { RequisicaoAuditada } from '../../modules/auditoria/auditoria.types';
 
 @Catch()
+@Injectable()
 export class FiltroDeErros implements ExceptionFilter {
+    constructor(private readonly auditoria: AuditoriaService) {}
+
     catch(erro: unknown, host: ArgumentsHost): void {
-        const response = host.switchToHttp().getResponse();
+        const resposta = host.switchToHttp().getResponse();
         const resultado = this.converterErro(erro);
 
-        response.status(resultado.status).json({
+        // 401/403 dos guards acontecem antes do interceptor de auditoria.
+        const req = host.switchToHttp().getRequest<RequisicaoAuditada>();
+        if ((resultado.status === 401 || resultado.status === 403) && !req.auditado) {
+            void this.auditoria.registrar({
+                acao: AcaoAuditoria.ACESSO_NEGADO,
+                entidade: (req.originalUrl ?? req.path).replace(/^\/api\//, '').split(/[/?]/)[0],
+                descricao: `Acesso negado a ${req.method} ${(req.originalUrl ?? req.path).split('?')[0]}`,
+                usuarioId: req.usuario?.id ?? null,
+                usuarioEmail: req.usuario?.email ?? null,
+                sucesso: false,
+                status: resultado.status,
+                detalhes: { motivo: resultado.message },
+            });
+        }
+
+        resposta.status(resultado.status).json({
             status: 'error',
             message: resultado.message,
         });
@@ -22,11 +44,11 @@ export class FiltroDeErros implements ExceptionFilter {
     private converterErro(erro: unknown): { status: number; message: string } {
         if (erro instanceof HttpException) {
             const status = erro.getStatus();
-            const resposta = erro.getResponse();
+            const corpoDoErro = erro.getResponse();
             const message =
-                typeof resposta === 'object' && resposta !== null && 'message' in resposta
-                    ? (resposta as { message: string | string[] }).message
-                    : resposta;
+                typeof corpoDoErro === 'object' && corpoDoErro !== null && 'message' in corpoDoErro
+                    ? (corpoDoErro as { message: string | string[] }).message
+                    : corpoDoErro;
 
             return {
                 status,
@@ -40,6 +62,9 @@ export class FiltroDeErros implements ExceptionFilter {
             }
             if (erro.code === 'P2002') {
                 return { status: HttpStatus.CONFLICT, message: 'registro já existe' };
+            }
+            if (erro.code === 'P2003') {
+                return { status: HttpStatus.BAD_REQUEST, message: 'referência inválida (registro relacionado não existe)' };
             }
         }
 

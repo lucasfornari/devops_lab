@@ -1,38 +1,38 @@
 <script setup lang="ts">
-import { RouterView, useRoute, useRouter } from 'vue-router'
-
-const route = useRoute()
-const router = useRouter()
+import { RouterLink, RouterView } from 'vue-router'
 
 const abas = [
-  { nome: 'admin-categorias', rotulo: 'Categorias', icone: 'bi-tags' },
-  { nome: 'admin-usuarios', rotulo: 'Usuários', icone: 'bi-people' },
+  { nome: 'admin-dashboard', rotulo: 'Dashboard', icone: 'pi-chart-bar' },
+  { nome: 'admin-categorias', rotulo: 'Categorias', icone: 'pi-tags' },
+  { nome: 'admin-prioridades', rotulo: 'Prioridades', icone: 'pi-flag' },
+  { nome: 'admin-tipos', rotulo: 'Tipos', icone: 'pi-th-large' },
+  { nome: 'admin-usuarios', rotulo: 'Usuários', icone: 'pi-users' },
+  { nome: 'admin-auditoria', rotulo: 'Auditoria', icone: 'pi-history' },
 ] as const
 </script>
 
 <template>
-  <div class="d-flex align-items-center gap-3 mb-4">
-    <span class="icone-redondo bg-primary-subtle text-primary-emphasis fs-4" style="width: 3rem; height: 3rem">
-      <i class="bi bi-gear"></i>
+  <div class="flex items-center gap-4 mb-6">
+    <span class="w-12 h-12 rounded-full bg-highlight flex items-center justify-center">
+      <i class="pi pi-cog !text-xl"></i>
     </span>
     <div>
-      <h1 class="h3 fw-bold mb-0">Configurações</h1>
-      <p class="text-body-secondary small mb-0">Gerencie categorias e usuários do sistema</p>
+      <h1 class="text-2xl font-bold">Administração</h1>
+      <p class="text-sm text-muted-color">Indicadores, personalização, usuários e auditoria</p>
     </div>
   </div>
 
-  <div class="d-flex gap-2 mb-4">
-    <button
+  <nav class="flex gap-1 mb-6 overflow-x-auto overflow-y-hidden border-b border-surface-200 dark:border-surface-700">
+    <RouterLink
       v-for="aba in abas"
       :key="aba.nome"
-      type="button"
-      class="btn rounded-pill px-3"
-      :class="route.name === aba.nome ? 'btn-primary' : 'btn-outline-secondary'"
-      @click="router.push({ name: aba.nome })"
+      :to="{ name: aba.nome }"
+      class="flex items-center gap-2 px-4 py-3 -mb-px whitespace-nowrap border-b-2 border-transparent text-muted-color font-medium transition-colors hover:text-color"
+      active-class="!border-primary !text-primary"
     >
-      <i class="bi me-1" :class="aba.icone"></i>{{ aba.rotulo }}
-    </button>
-  </div>
+      <i class="pi" :class="aba.icone"></i>{{ aba.rotulo }}
+    </RouterLink>
+  </nav>
 
   <RouterView />
 </template>

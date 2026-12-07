@@ -1,7 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, MaxLength, MinLength, Min } from 'class-validator';
-import { PrioridadeChamado } from '@prisma/client';
+import { IsInt, IsOptional, IsString, MaxLength, MinLength, Min } from 'class-validator';
 
 export class CriarChamadoDto {
     @ApiProperty()
@@ -18,10 +17,19 @@ export class CriarChamadoDto {
     @MaxLength(4000)
     descricao!: string;
 
-    @ApiPropertyOptional({ enum: PrioridadeChamado, enumName: 'PrioridadeChamado' })
+    @ApiPropertyOptional({ description: 'Sem valor usa a prioridade padrão' })
     @IsOptional()
-    @IsEnum(PrioridadeChamado)
-    prioridade?: PrioridadeChamado;
+    @Type(() => Number)
+    @IsInt()
+    @Min(1)
+    prioridadeId?: number;
+
+    @ApiPropertyOptional()
+    @IsOptional()
+    @Type(() => Number)
+    @IsInt()
+    @Min(1)
+    tipoId?: number;
 
     @ApiPropertyOptional()
     @IsOptional()

@@ -1,14 +1,11 @@
 <script setup lang="ts">
 import { RouterView } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import AppHeader from '@/components/AppHeader.vue'
-
-const auth = useAuthStore()
+import ConfirmDialog from 'primevue/confirmdialog'
+import Toast from 'primevue/toast'
 </script>
 
 <template>
-  <AppHeader v-if="auth.estaAutenticado" />
-  <main class="container py-4">
-    <RouterView />
-  </main>
+  <RouterView />
+  <Toast position="top-right" />
+  <ConfirmDialog />
 </template>

@@ -7,20 +7,55 @@ próprio container/pod:
 - **backend** — API em Node.js/NestJS + TypeScript, com Prisma falando com o Postgres
 - **postgres** — banco de dados
 
-Deploy no Kubernetes com um `Deployment` por componente. `nginx` e `backend`
+Deploy no Kubernetes com um `Deployment` por componente e um **Ingress** na
+frente dos Services (`/api` → backend, `/` → nginx). `nginx` e `backend`
 têm `HorizontalPodAutoscaler` (nginx: 3-10 réplicas, backend: 2-8 réplicas,
 baseado em CPU/memória) — o `postgres` fica fixo em **1 réplica** (não escala
 horizontalmente sem replicação de dados).
 
+O planejamento do projeto (problema, personas, histórias de usuário, requisitos,
+MVP e backlog com MoSCoW) está em [`docs/planejamento.md`](docs/planejamento.md).
+
+## Versões
+
+As dependências npm são fixas (sem `^`/`~`) nos `package.json`, e as imagens
+Docker usam tags exatas.
+
+| Camada | Tecnologia | Versão |
+|---|---|---|
+| Infra | Node.js (imagem) | 22.23.5 (`node:22.23.5-alpine3.24`) |
+| Infra | nginx | 1.30.8 (`nginx:1.30.8-alpine3.24`) |
+| Infra | PostgreSQL | 16.16 (`postgres:16.16-alpine3.24`) |
+| Infra | Kubernetes (nó do Kind) | 1.36.1 |
+| Infra | Metrics Server | 0.9.1 |
+| Infra | ingress-nginx (controller) | 1.12.1 |
+| Backend | NestJS | 11.2.7 |
+| Backend | Prisma | 6.19.3 |
+| Backend | TypeScript | 5.9.3 |
+| Backend | Jest | 30.5.2 |
+| Frontend | Vue | 3.5.42 |
+| Frontend | Vue Router | 5.3.1 |
+| Frontend | Pinia | 4.0.3 |
+| Frontend | Vite | 8.3.0 |
+| Frontend | TypeScript | 6.0.3 |
+| Frontend | PrimeVue | 4.5.5 |
+| Frontend | PrimeUIX Themes (Aura) | 2.0.3 |
+| Frontend | PrimeIcons | 7.0.0 |
+| Frontend | Tailwind CSS (+ tailwindcss-primeui) | 4.3.5 |
+
 ## Autenticação e papéis
 
 A API usa autenticação por **JWT** (`Authorization: Bearer <token>`), emitido
-em `POST /api/auth/registrar` e `POST /api/auth/login`. Todo usuário novo é
+em `POST /api/auth/registrar` e `POST /api/auth/login` (resposta
+`{ accessToken, usuario }`). `GET /api/auth/me` devolve o usuário do token —
+sem token ou com token adulterado/expirado a resposta é **401**; com papel sem
+permissão, **403**. A expiração vem de `JWT_EXPIRACAO` (padrão `8h`). Todo usuário novo é
 criado com o papel `USUARIO`. O primeiro `ADMIN` é criado pelo seed
 (`backend/prisma/seed.ts`) a partir de `ADMIN_EMAIL`/`ADMIN_SENHA` — em dev e
-no k8s local: `admin@local.dev` / `admin123`. Promover outros usuários a
-`AGENTE`/`ADMIN` ainda é feito direto no banco
-(`UPDATE usuarios SET papel = 'AGENTE' WHERE id = ...`).
+no k8s local: `admin@local.dev` / `admin123`. Os papéis dos outros usuários
+são definidos pelo ADMIN em **Administração → Usuários** (ele não pode mudar o
+próprio papel nem excluir a própria conta, então o sistema nunca fica sem
+administrador).
 
 Documentação da API (Swagger): `http://localhost:8080/api/docs`.
 
@@ -28,12 +63,42 @@ Documentação da API (Swagger): `http://localhost:8080/api/docs`.
 |---|---|
 | `USUARIO` | Abrir chamados, ver/comentar apenas os próprios chamados |
 | `AGENTE` | Ver e comentar todos os chamados, mudar status, definir responsável |
-| `ADMIN` | Tudo que `AGENTE` faz, além de listar usuários e criar categorias |
+| `ADMIN` | Tudo que `AGENTE` faz, além do dashboard, da auditoria e do cadastro de usuários, categorias, prioridades e tipos |
+
+### Administração (só `ADMIN`)
+
+- **Dashboard** (`GET /api/dashboard`): indicadores (pendentes, sem
+  responsável, críticos, tempo médio de resolução, taxa de resolução) e
+  gráficos por dia, status, prioridade, categoria e tipo (PrimeVue Chart +
+  Chart.js), carga da equipe e chamados recentes.
+- **Personalização**: categorias e tipos de chamado têm nome, cor e ícone
+  (PrimeIcons); prioridades têm nome, cor, **nível** (ordena a fila por
+  urgência) e uma marcada como **padrão** (usada quando o chamado é aberto sem
+  prioridade). Não dá para excluir a prioridade padrão nem uma prioridade em
+  uso; excluir um tipo/categoria deixa os chamados sem tipo/categoria.
+- **Auditoria** (`GET /api/auditoria`, paginada e filtrável): toda requisição
+  `POST`/`PATCH`/`DELETE` vira um registro (interceptor global), além de
+  login, login com falha, cadastro e **acesso negado** (401/403 dos guards e
+  tentativas de abrir chamado de outro usuário — IDOR, que a API responde com
+  404 para não revelar que o chamado existe). Cada registro guarda usuário,
+  ação, entidade/id, resultado, status HTTP, IP, user-agent e o corpo enviado
+  **sem** campos sensíveis (`senha`, `token`, `secret`, `authorization` são
+  removidos antes de gravar).
+
+### Fila de chamados
+
+`GET /api/chamados` é paginado (`pagina`, `tamanho` até 100) e devolve
+`{ itens, total, pagina, tamanho, porStatus }`. Filtros: `status`, `busca`,
+`atribuicao`, `prioridades` (ids separados por vírgula), `tipoId`,
+`categoriaId` e `ordenar` (`RECENTES` | `PRIORIDADE`). No front, os filtros
+extras ficam no botão discreto de filtro ao lado da busca.
 
 ## Estrutura de pastas
 
 ```
 projeto/
+├── .github/workflows/      # CI (testes, lint, build, imagens), mensagem no push e release por tag
+├── docs/planejamento.md    # Problema, personas, histórias, RF/RNF, MVP e backlog (MoSCoW)
 ├── docker-compose.yml      # Ambiente de desenvolvimento local (nginx + backend + frontend + postgres)
 ├── devops/
 │   └── nginx/
@@ -45,33 +110,38 @@ projeto/
 │       └── conf.d.prod/
 │           └── default.conf    # Prod: serve o dist/ do frontend e faz proxy de "/api/" pro backend
 ├── backend/
-│   ├── Dockerfile           # Multi-stage: dev (tsx watch), build e prod (compilado)
+│   ├── Dockerfile           # Multi-stage: dev (ts-node), build e prod (compilado)
 │   ├── docker-entrypoint.sh # Monta DATABASE_URL se necessário, roda `prisma migrate deploy` e o seed antes de subir
 │   ├── prisma/
-│   │   ├── schema.prisma    # Modelos Usuario, Categoria, Chamado, Comentario
-│   │   ├── seed.ts          # Categorias padrão + primeiro ADMIN (idempotente)
+│   │   ├── schema.prisma    # Usuario, Categoria, Prioridade, TipoChamado, Chamado, Comentario, LogAuditoria
+│   │   ├── seed.ts          # Categorias, prioridades e tipos padrão + primeiro ADMIN (idempotente)
 │   │   └── migrations/      # Histórico de migrations (gerado via `prisma migrate dev`)
 │   └── src/
-│       ├── modules/         # auth/, usuarios/, categorias/, chamados/ — controller/service/DTO (+ *.spec.ts)
-│       ├── shared/          # PrismaService, filtro global de erros e validação do env
+│       ├── modules/         # autenticacao/, usuarios/, categorias/, prioridades/, tipos/, chamados/, dashboard/, auditoria/
+│       ├── shared/          # PrismaService, filtro global de erros e validação das variáveis de ambiente
 │       ├── app.module.ts
 │       └── main.ts          # bootstrap + Swagger em /api/docs
 ├── frontend/
 │   ├── Dockerfile           # Multi-stage: dev (servidor do Vite) e build (gera dist/)
 │   └── src/
-│       ├── views/           # Login, lista de chamados, novo chamado, detalhe do chamado
-│       ├── components/      # Header, badges, card de chamado, formulário de comentário
+│       ├── main.ts          # Pinia → Router → PrimeVue (tema Aura) → Toast/Confirm
+│       ├── layouts/         # LayoutPrincipal (topbar + menu lateral) e LayoutAutenticacao (login/registro)
+│       ├── views/           # Lista, formulário e detalhe de chamados, admin, login, registro e 404
+│       ├── components/      # layout/ (AppTopbar, AppMenu), LoginForm, RegistroForm, badges, cards...
 │       ├── types/           # api.d.ts gerado do Swagger (`npm run gerar:tipos`) + apelidos em index.ts
-│       ├── stores/auth.ts   # Pinia — sessão (token + usuário logado)
+│       ├── stores/auth.ts   # Pinia — sessão (token + usuário logado, conferirSessao via /api/auth/me)
 │       ├── services/        # wrapper de fetch pra API e funções por domínio
-│       └── router/          # rotas protegidas por autenticação
+│       └── router/          # rotas aninhadas por layout, props, meta (auth/papéis/título) e 404
 ├── k8s/
+│   ├── ingress-nginx/controller.yaml  # Ingress Controller (NodePort 30080), baseado no da aula 9
+│   ├── ingress.yaml           # Ingress: /api → backend, / → projeto-nginx
 │   ├── nginx-deployment.yaml
-│   ├── nginx-service.yaml     # Service NodePort — expõe o site
+│   ├── nginx-service.yaml     # Service ClusterIP — atrás do Ingress
 │   ├── nginx-hpa.yaml         # HorizontalPodAutoscaler (3-10 réplicas)
 │   ├── backend-deployment.yaml
 │   ├── backend-service.yaml   # Service ClusterIP — só acessível dentro do cluster
 │   ├── backend-hpa.yaml       # HorizontalPodAutoscaler (2-8 réplicas)
+│   ├── backend-configmap.yaml # NODE_ENV, PORT, PGHOST, PGPORT, JWT_EXPIRACAO
 │   ├── backend-secret.yaml    # JWT_SECRET e admin inicial (dev/local apenas)
 │   ├── postgres-deployment.yaml
 │   ├── postgres-service.yaml  # Service ClusterIP
@@ -174,7 +244,7 @@ Acesso local (tudo através do nginx, porta única):
 O Deployment do nginx usa a imagem `projeto-nginx:latest` (`devops/nginx/Dockerfile.prod`
 — builda o frontend e embute o `dist/`) e o Deployment da API usa
 `projeto-backend:latest` (`backend/Dockerfile`, estágio `prod`). O Postgres
-usa a imagem oficial `postgres:16-alpine`, não precisa de build.
+usa a imagem oficial `postgres:16.16-alpine3.24`, não precisa de build.
 
 ```bash
 docker build -f devops/nginx/Dockerfile.prod -t projeto-nginx:latest .
@@ -189,7 +259,7 @@ Clusters gerenciados (EKS/GKE/AKS) geralmente já vêm com um equivalente; em
 Minikube/Kind precisa instalar manualmente:
 
 ```bash
-kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.9.1/components.yaml
 
 # Minikube
 minikube addons enable metrics-server
@@ -226,22 +296,29 @@ kind load docker-image projeto-backend:latest
 ```bash
 # aplica tudo de uma vez (os probes cuidam da ordem de disponibilidade)
 kubectl apply -f k8s/
+kubectl apply -f k8s/ingress-nginx/
 
 # ou, se preferir subir na ordem lógica (banco → API → nginx, com os HPAs):
 kubectl apply -f k8s/postgres-secret.yaml -f k8s/postgres-pvc.yaml -f k8s/postgres-deployment.yaml -f k8s/postgres-service.yaml
-kubectl apply -f k8s/backend-secret.yaml -f k8s/backend-deployment.yaml -f k8s/backend-service.yaml -f k8s/backend-hpa.yaml
+kubectl apply -f k8s/backend-configmap.yaml -f k8s/backend-secret.yaml -f k8s/backend-deployment.yaml -f k8s/backend-service.yaml -f k8s/backend-hpa.yaml
 kubectl apply -f k8s/nginx-deployment.yaml -f k8s/nginx-service.yaml -f k8s/nginx-hpa.yaml
+kubectl apply -f k8s/ingress-nginx/ -f k8s/ingress.yaml
 ```
 
-Acesso ao site publicado pelo Service (`NodePort` 30080):
+O acesso externo passa pelo **Ingress Controller** (Service `NodePort` 30080 no
+namespace `ingress-nginx`), que roteia por caminho para os Services internos:
+
+```
+Cliente → Ingress Controller (:30080) → Ingress projeto-ingress
+            ├── /api → Service backend (ClusterIP) → Pods da API
+            └── /    → Service projeto-nginx (ClusterIP) → Pods do front
+```
 
 ```bash
-# Minikube
-minikube service projeto-nginx --url
-
-# Kind / Docker Desktop / cluster local genérico
-kubectl get nodes -o wide   # pegue o IP interno de um node
-# depois acesse http://<IP-do-node>:30080
+kubectl get ingress
+# Kind (com o mapeamento do script): http://localhost:8080
+# sem o mapeamento:
+kubectl -n ingress-nginx port-forward service/nginx-ingress-controller 8080:80
 ```
 
 ### 5. Comandos de gerenciamento do cluster
@@ -261,7 +338,7 @@ kubectl get nodes -o wide   # pegue o IP interno de um node
 | Listar deployments | `kubectl get deployments` |
 | Detalhes do deployment | `kubectl describe deployment projeto-nginx` |
 | Escalar réplicas manualmente | `kubectl scale deployment projeto-nginx --replicas=3` |
-| Atualizar imagem (rolling update) | `kubectl set image deployment/projeto-nginx nginx=projeto-nginx:latest` |
+| Atualizar imagem (rolling update, `maxUnavailable: 0`) | `kubectl set image deployment/projeto-nginx nginx=projeto-nginx:latest` |
 | Ver histórico de rollout | `kubectl rollout history deployment/projeto-nginx` |
 | Status do rollout | `kubectl rollout status deployment/projeto-nginx` |
 | Desfazer último rollout | `kubectl rollout undo deployment/projeto-nginx` |
@@ -325,10 +402,11 @@ de remover réplicas — evita ficar oscilando (scale up/down) à toa.
 |---|---|
 | Listar services | `kubectl get svc` |
 | Detalhes do service | `kubectl describe svc projeto-nginx` |
-| Encaminhar porta local → service (alternativa ao NodePort) | `kubectl port-forward svc/projeto-nginx 8080:80` |
+| Encaminhar porta local → service (sem passar pelo Ingress) | `kubectl port-forward svc/projeto-nginx 8080:80` |
 | Remover o service | `kubectl delete -f k8s/nginx-service.yaml` |
 
-> `backend` e `postgres` são `ClusterIP` — não expostos fora do cluster. Para
+> `projeto-nginx`, `backend` e `postgres` são `ClusterIP` — só o Ingress
+> Controller fica exposto. Para
 > depurar diretamente: `kubectl port-forward svc/backend 3000:3000` ou
 > `kubectl port-forward svc/postgres 5432:5432`.
 
@@ -340,6 +418,7 @@ kubectl apply -f k8s/
 
 # remover todos os manifests da pasta k8s/
 kubectl delete -f k8s/
+kubectl delete -f k8s/ingress-nginx/
 ```
 
 ---
@@ -353,7 +432,7 @@ instalados e que o Docker está em execução.
 ### Inicializar o ambiente
 
 ```bash
-./_init.sh
+"./1 - iniciar_kubernetes.sh"
 ```
 
 O script:
@@ -363,24 +442,26 @@ O script:
 3. constrói as imagens `projeto-nginx:latest` e `projeto-backend:latest`;
 4. carrega as imagens no cluster;
 5. instala/configura o Metrics Server;
-6. aplica os manifests de `k8s/` e aguarda os deployments.
+6. aplica os manifests de `k8s/` (reiniciando backend e nginx se já existiam, para pegar as imagens novas);
+7. instala o Ingress Controller (`k8s/ingress-nginx/`) e aguarda os deployments.
 
 Para usar outro nome de cluster:
 
 ```bash
-KIND_CLUSTER_NAME=meu-cluster ./_init.sh
+KIND_CLUSTER_NAME=meu-cluster "./1 - iniciar_kubernetes.sh"
 ```
 
-Ao final, acesse a aplicação com:
+Ao final, acesse a aplicação em **http://localhost:8080**: o cluster é criado
+com a `NodePort` 30080 (do Ingress Controller) mapeada para a porta 8080 da máquina. Por isso, o Docker
+Compose e o cluster não podem estar no ar ao mesmo tempo.
 
-```bash
-kubectl port-forward service/projeto-nginx 8080:80
-```
+> Clusters criados antes desse mapeamento precisam ser recriados (apaga o
+> Postgres) ou acessados com `kubectl port-forward service/projeto-nginx 8080:80`.
 
 ### Encerrar o ambiente
 
 ```bash
-./_down.sh
+"./2 - terminar_kubernetes.sh"
 ```
 
 O script remove os recursos definidos em `k8s/` e destrói o cluster Kind,
@@ -388,10 +469,10 @@ incluindo o PVC do Postgres e os dados armazenados nele. Para selecionar outro
 cluster, use a mesma variável:
 
 ```bash
-KIND_CLUSTER_NAME=meu-cluster ./_down.sh
+KIND_CLUSTER_NAME=meu-cluster "./2 - terminar_kubernetes.sh"
 ```
 
-> Use `_down.sh` somente quando quiser recriar o ambiente do zero. Para apenas
+> Use `2 - terminar_kubernetes.sh` somente quando quiser recriar o ambiente do zero. Para apenas
 > parar os containers do Docker Compose, use `docker compose stop` ou
 > `docker compose down`, conforme a necessidade.
 
@@ -460,13 +541,13 @@ nome com `kind get clusters` ou `docker ps --filter "name=control-plane"`.
 
 ```bash
 # inicializar cluster, imagens, Metrics Server e manifests
-./_init.sh
+"./1 - iniciar_kubernetes.sh"
 
 # acompanhar
 kubectl get pods -w
 
 # encerrar e destruir o cluster Kind
-./_down.sh
+"./2 - terminar_kubernetes.sh"
 ```
 
 ---
@@ -478,3 +559,41 @@ com a API de recados que ele exercitava. Um novo script para os endpoints de
 chamados pode ser escrito seguindo o mesmo padrão (`k6 run
 loadtest/chamados.js`, com `setup()` fazendo login e reaproveitando o token
 JWT nas requisições) — ainda não foi feito.
+
+---
+
+## Fluxo de trabalho com Git
+
+| Branch | Papel |
+|---|---|
+| `main` | Produção. Não recebe commit direto, só merge de PR aprovado |
+| `homolog` | Integração/homologação (o papel da `develop` da aula 3) |
+| `feature/<descricao>` | Uma funcionalidade por branch, criada a partir da `homolog` |
+| `hotfix/<descricao>` | Correção urgente, criada a partir da `main` |
+
+Fluxo: `feature/*` → PR para `homolog` (code review + CI verde) → merge →
+PR de `homolog` para `main` → tag de versão.
+
+Commits pequenos, no padrão Conventional Commits (`feat:`, `fix:`, `docs:`,
+`chore:`, `refactor:`...).
+
+### Versionamento semântico, tags e releases
+
+As versões seguem `MAJOR.MINOR.PATCH` (mudança incompatível / funcionalidade
+nova compatível / correção).
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Ao enviar uma tag `v*.*.*`, o workflow `release.yml` escreve uma mensagem e cria
+a **GitHub Release** com as notas geradas a partir dos PRs/commits.
+
+## CI/CD (GitHub Actions)
+
+| Workflow | Quando roda | O que faz |
+|---|---|---|
+| `ci.yml` | push em `main`/`homolog`, pull requests, manual | Verifica o README; backend: `npm ci`, `prisma generate`, `tsc`, testes e build; frontend: oxlint, eslint, `vue-tsc` e build; depois builda as imagens Docker e valida os YAMLs de `k8s/` |
+| `mensagem-push.yml` | todo push | Escreve quem fez o push, a branch e o commit |
+| `release.yml` | push de tag `v*.*.*` | Escreve a mensagem da tag e cria a GitHub Release |

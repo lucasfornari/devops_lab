@@ -13,17 +13,21 @@ enum Papel {
   ADMIN
 }
 
+enum AcaoAuditoria {
+  LOGIN
+  LOGIN_FALHOU
+  REGISTRO
+  CRIAR
+  ATUALIZAR
+  EXCLUIR
+  ACESSO_NEGADO
+}
+
 enum StatusChamado {
   ABERTO
   EM_ANDAMENTO
   RESOLVIDO
   FECHADO
-}
-
-enum PrioridadeChamado {
-  BAIXA
-  MEDIA
-  ALTA
 }
 
 model Usuario {
@@ -34,39 +38,74 @@ model Usuario {
   papel     Papel    @default(USUARIO)
   criadoEm  DateTime @default(now()) @map("criado_em")
 
-  chamadosAbertos     Chamado[]    @relation("ChamadosSolicitados")
-  chamadosResponsavel Chamado[]    @relation("ChamadosResponsavel")
+  chamadosAbertos     Chamado[]      @relation("ChamadosSolicitados")
+  chamadosResponsavel Chamado[]      @relation("ChamadosResponsavel")
   comentarios         Comentario[]
+  logs                LogAuditoria[]
 
   @@map("usuarios")
 }
 
 model Categoria {
-  id   Int    @id @default(autoincrement())
-  nome String @unique
+  id    Int    @id @default(autoincrement())
+  nome  String @unique
+  cor   String @default("#64748b")
+  icone String @default("pi-tag")
 
   chamados Chamado[]
 
   @@map("categorias")
 }
 
+model Prioridade {
+  id     Int     @id @default(autoincrement())
+  nome   String  @unique
+  cor    String  @default("#64748b")
+  nivel  Int     @default(1)
+  padrao Boolean @default(false)
+
+  chamados Chamado[]
+
+  @@map("prioridades")
+}
+
+model TipoChamado {
+  id    Int    @id @default(autoincrement())
+  nome  String @unique
+  cor   String @default("#64748b")
+  icone String @default("pi-circle")
+
+  chamados Chamado[]
+
+  @@map("tipos_chamado")
+}
+
 model Chamado {
-  id            Int               @id @default(autoincrement())
+  id            Int           @id @default(autoincrement())
   titulo        String
   descricao     String
-  status        StatusChamado     @default(ABERTO)
-  prioridade    PrioridadeChamado @default(MEDIA)
-  categoriaId   Int?              @map("categoria_id")
-  solicitanteId Int               @map("solicitante_id")
-  responsavelId Int?              @map("responsavel_id")
-  criadoEm      DateTime          @default(now()) @map("criado_em")
-  atualizadoEm  DateTime          @updatedAt @map("atualizado_em")
+  status        StatusChamado @default(ABERTO)
+  prioridadeId  Int           @map("prioridade_id")
+  tipoId        Int?          @map("tipo_id")
+  categoriaId   Int?          @map("categoria_id")
+  solicitanteId Int           @map("solicitante_id")
+  responsavelId Int?          @map("responsavel_id")
+  criadoEm      DateTime      @default(now()) @map("criado_em")
+  atualizadoEm  DateTime      @updatedAt @map("atualizado_em")
+  resolvidoEm   DateTime?     @map("resolvido_em")
 
+  prioridade  Prioridade   @relation(fields: [prioridadeId], references: [id])
+  tipo        TipoChamado? @relation(fields: [tipoId], references: [id])
   categoria   Categoria?   @relation(fields: [categoriaId], references: [id])
   solicitante Usuario      @relation("ChamadosSolicitados", fields: [solicitanteId], references: [id])
   responsavel Usuario?     @relation("ChamadosResponsavel", fields: [responsavelId], references: [id])
   comentarios Comentario[]
 
+  @@index([criadoEm])
+  @@index([status])
+  @@index([solicitanteId])
+  @@index([responsavelId])
+  @@index([prioridadeId])
   @@map("chamados")
 }
 
@@ -81,4 +120,27 @@ model Comentario {
   autor   Usuario @relation(fields: [autorId], references: [id])
 
   @@map("comentarios")
+}
+
+model LogAuditoria {
+  id           Int           @id @default(autoincrement())
+  usuarioId    Int?          @map("usuario_id")
+  usuarioEmail String?       @map("usuario_email")
+  acao         AcaoAuditoria
+  entidade     String
+  entidadeId   String?       @map("entidade_id")
+  descricao    String
+  sucesso      Boolean       @default(true)
+  status       Int?
+  detalhes     Json?
+  ip           String?
+  userAgent    String?       @map("user_agent")
+  criadoEm     DateTime      @default(now()) @map("criado_em")
+
+  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([criadoEm])
+  @@index([usuarioId])
+  @@index([entidade, entidadeId])
+  @@map("logs_auditoria")
 }

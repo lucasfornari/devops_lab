@@ -1,54 +1,39 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRouter } from 'vue-router'
-import type { Chamado, PrioridadeChamado } from '@/types'
+import { RouterLink } from 'vue-router'
+import type { Chamado } from '@/types'
+import EtiquetaCor from '@/components/EtiquetaCor.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import PriorityBadge from '@/components/PriorityBadge.vue'
 
-const props = defineProps<{ chamado: Chamado }>()
-const router = useRouter()
-
-const coresPrioridade: Record<PrioridadeChamado, string> = {
-  BAIXA: 'bg-secondary',
-  MEDIA: 'bg-info',
-  ALTA: 'bg-danger',
-}
-
-const corPrioridade = computed(() => coresPrioridade[props.chamado.prioridade])
-
-function abrir() {
-  router.push(`/chamados/${props.chamado.id}`)
-}
+defineProps<{ chamado: Chamado }>()
 </script>
 
 <template>
-  <button
-    type="button"
-    class="card card-hover border-0 shadow-sm rounded-4 w-100 text-start overflow-hidden"
-    @click="abrir"
+  <RouterLink
+    :to="{ name: 'chamado-detalhe', params: { id: chamado.id } }"
+    class="painel !p-0 flex overflow-hidden text-color transition hover:-translate-y-0.5 hover:shadow-md"
   >
-    <div class="d-flex w-100">
-      <div :class="corPrioridade" style="width: 5px"></div>
-      <div class="card-body px-4 py-3" style="min-width: 0">
-        <div class="d-flex flex-column flex-sm-row justify-content-between gap-2">
-          <div style="min-width: 0">
-            <span class="small text-body-secondary fw-semibold">#{{ chamado.id }}</span>
-            <h2 class="h6 fw-semibold mb-0 text-truncate">{{ chamado.titulo }}</h2>
-          </div>
-          <div class="d-flex gap-1 flex-shrink-0 align-self-sm-start">
-            <StatusBadge :status="chamado.status" />
-            <PriorityBadge :prioridade="chamado.prioridade" />
-          </div>
+    <div class="w-1.5 shrink-0" :style="{ backgroundColor: chamado.prioridade.cor }"></div>
+    <div class="flex-1 min-w-0 px-5 py-4">
+      <div class="flex flex-col sm:flex-row sm:justify-between gap-2">
+        <div class="min-w-0">
+          <span class="text-sm font-semibold text-muted-color">#{{ chamado.id }}</span>
+          <h2 class="font-semibold truncate">{{ chamado.titulo }}</h2>
         </div>
-        <div class="d-flex flex-wrap gap-3 mt-2 small text-body-secondary">
-          <span><i class="bi bi-person me-1"></i>{{ chamado.solicitante.nome }}</span>
-          <span v-if="chamado.responsavel">
-            <i class="bi bi-person-gear me-1"></i>{{ chamado.responsavel.nome }}
-          </span>
-          <span><i class="bi bi-tag me-1"></i>{{ chamado.categoria?.nome ?? 'Sem categoria' }}</span>
-          <span><i class="bi bi-calendar3 me-1"></i>{{ new Date(chamado.criadoEm).toLocaleDateString('pt-BR') }}</span>
+        <div class="flex flex-wrap items-center gap-1 shrink-0 sm:self-start">
+          <EtiquetaCor v-if="chamado.tipo" :nome="chamado.tipo.nome" :cor="chamado.tipo.cor" :icone="chamado.tipo.icone" />
+          <PriorityBadge :prioridade="chamado.prioridade" />
+          <StatusBadge :status="chamado.status" />
         </div>
       </div>
+      <div class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-sm text-muted-color">
+        <span><i class="pi pi-user !text-xs mr-1"></i>{{ chamado.solicitante.nome }}</span>
+        <span v-if="chamado.responsavel"><i class="pi pi-wrench !text-xs mr-1"></i>{{ chamado.responsavel.nome }}</span>
+        <span>
+          <i class="pi !text-xs mr-1" :class="chamado.categoria?.icone ?? 'pi-tag'" :style="{ color: chamado.categoria?.cor }"></i>{{ chamado.categoria?.nome ?? 'Sem categoria' }}
+        </span>
+        <span><i class="pi pi-calendar !text-xs mr-1"></i>{{ new Date(chamado.criadoEm).toLocaleDateString('pt-BR') }}</span>
+      </div>
     </div>
-  </button>
+  </RouterLink>
 </template>

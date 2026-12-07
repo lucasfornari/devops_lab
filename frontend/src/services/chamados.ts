@@ -1,8 +1,8 @@
 import { api } from './api'
-import type { Chamado, EdicaoChamado, FiltrosChamados, NovoChamado, StatusChamado } from '@/types'
+import type { Chamado, EdicaoChamado, FiltrosChamados, NovoChamado, PaginaChamados, StatusChamado } from '@/types'
 
 export function listarChamados(filtros: FiltrosChamados = {}) {
-  return api.get<Chamado[]>('/chamados', filtros)
+  return api.get<PaginaChamados>('/chamados', filtros)
 }
 
 export function buscarChamado(id: number) {

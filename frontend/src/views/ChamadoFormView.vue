@@ -1,47 +1,61 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
+import Button from 'primevue/button'
+import InputText from 'primevue/inputtext'
+import Select from 'primevue/select'
+import SelectButton from 'primevue/selectbutton'
+import Textarea from 'primevue/textarea'
+import { useToast } from 'primevue/usetoast'
 import { listarCategorias } from '@/services/categorias'
 import { atualizarChamado, buscarChamado, criarChamado } from '@/services/chamados'
-import type { Categoria, PrioridadeChamado } from '@/types'
+import { listarPrioridades } from '@/services/prioridades'
+import { listarTipos } from '@/services/tipos'
+import type { Categoria, Prioridade, TipoChamado } from '@/types'
 import { mensagemDeErro } from '@/utils/erros'
 import AlertError from '@/components/AlertError.vue'
 
-const route = useRoute()
+const props = defineProps<{ id?: string }>()
 const router = useRouter()
+const toast = useToast()
 
-const idEdicao = computed(() => (route.params.id ? Number(route.params.id) : null))
-const destinoAoSair = computed(() => (idEdicao.value ? `/chamados/${idEdicao.value}` : '/'))
+const idEdicao = computed(() => (props.id ? Number(props.id) : null))
+const destinoAoSair = computed(() =>
+  idEdicao.value ? { name: 'chamado-detalhe', params: { id: idEdicao.value } } : { name: 'chamados' },
+)
 
 const titulo = ref('')
 const descricao = ref('')
-const categoriaId = ref<number | ''>('')
-const prioridade = ref<PrioridadeChamado>('MEDIA')
+const categoriaId = ref<number | null>(null)
+const prioridadeId = ref<number | null>(null)
+const tipoId = ref<number | null>(null)
 const categorias = ref<Categoria[]>([])
+const prioridades = ref<Prioridade[]>([])
+const tipos = ref<TipoChamado[]>([])
 const enviando = ref(false)
 const erro = ref('')
-
-const opcoesPrioridade: { valor: PrioridadeChamado; rotulo: string; cor: string }[] = [
-  { valor: 'BAIXA', rotulo: 'Baixa', cor: 'secondary' },
-  { valor: 'MEDIA', rotulo: 'Média', cor: 'info' },
-  { valor: 'ALTA', rotulo: 'Alta', cor: 'danger' },
-]
 
 async function preencherComChamado(id: number) {
   const chamado = await buscarChamado(id)
   titulo.value = chamado.titulo
   descricao.value = chamado.descricao
-  prioridade.value = chamado.prioridade
-  categoriaId.value = chamado.categoria?.id ?? ''
+  prioridadeId.value = chamado.prioridade.id
+  tipoId.value = chamado.tipo?.id ?? null
+  categoriaId.value = chamado.categoria?.id ?? null
 }
 
 onMounted(async () => {
   try {
-    const [lista] = await Promise.all([
+    const [listaCategorias, listaPrioridades, listaTipos] = await Promise.all([
       listarCategorias(),
+      listarPrioridades(),
+      listarTipos(),
       idEdicao.value ? preencherComChamado(idEdicao.value) : undefined,
     ])
-    categorias.value = lista
+    categorias.value = listaCategorias
+    prioridades.value = listaPrioridades
+    tipos.value = listaTipos
+    prioridadeId.value ??= listaPrioridades.find((p) => p.padrao)?.id ?? null
   } catch (e) {
     erro.value = mensagemDeErro(e, 'não foi possível carregar o formulário')
   }
@@ -51,14 +65,18 @@ async function salvar() {
   const dados = {
     titulo: titulo.value,
     descricao: descricao.value,
-    prioridade: prioridade.value,
+    prioridadeId: prioridadeId.value ?? undefined,
   }
-  const categoria = categoriaId.value === '' ? null : categoriaId.value
 
   const chamado = idEdicao.value
-    ? await atualizarChamado(idEdicao.value, { ...dados, categoriaId: categoria })
-    : await criarChamado({ ...dados, categoriaId: categoria ?? undefined })
-  router.push(`/chamados/${chamado.id}`)
+    ? await atualizarChamado(idEdicao.value, { ...dados, categoriaId: categoriaId.value, tipoId: tipoId.value })
+    : await criarChamado({
+        ...dados,
+        categoriaId: categoriaId.value ?? undefined,
+        tipoId: tipoId.value ?? undefined,
+      })
+  toast.add({ severity: 'success', summary: idEdicao.value ? 'Chamado atualizado' : 'Chamado criado', life: 3000 })
+  router.push({ name: 'chamado-detalhe', params: { id: chamado.id } })
 }
 
 async function enviar() {
@@ -75,99 +93,115 @@ async function enviar() {
 </script>
 
 <template>
-  <button type="button" class="btn btn-link text-decoration-none px-0 mb-3" @click="router.push(destinoAoSair)">
-    <i class="bi bi-arrow-left me-1"></i> Voltar
-  </button>
+  <Button :as="RouterLink" :to="destinoAoSair" variant="link" class="!px-0 mb-4">
+    <i class="pi pi-arrow-left"></i> Voltar
+  </Button>
 
-  <div class="row justify-content-center">
-    <div class="col-12 col-lg-9">
-      <div class="card border-0 shadow-sm rounded-4">
-        <div class="card-body p-4 p-md-5">
-          <div class="d-flex align-items-center gap-3 mb-4">
-            <span class="icone-redondo bg-primary-subtle text-primary-emphasis fs-4" style="width: 3rem; height: 3rem">
-              <i class="bi bi-pencil-square"></i>
-            </span>
-            <div>
-              <h1 class="h4 fw-bold mb-0">{{ idEdicao ? `Editar chamado #${idEdicao}` : 'Novo chamado' }}</h1>
-              <p class="text-body-secondary small mb-0">Descreva o problema com o máximo de detalhes</p>
-            </div>
-          </div>
-
-          <form class="d-flex flex-column gap-4" @submit.prevent="enviar">
-            <div>
-              <label for="titulo" class="form-label fw-semibold">Título</label>
-              <input
-                id="titulo"
-                v-model="titulo"
-                type="text"
-                required
-                maxlength="150"
-                placeholder="Ex.: Impressora do 2º andar não imprime"
-                class="form-control form-control-lg rounded-3"
-              />
-            </div>
-
-            <div>
-              <label for="descricao" class="form-label fw-semibold">Descrição</label>
-              <textarea
-                id="descricao"
-                v-model="descricao"
-                required
-                maxlength="4000"
-                rows="6"
-                placeholder="O que aconteceu? Desde quando? Já tentou algo?"
-                class="form-control rounded-3"
-              ></textarea>
-            </div>
-
-            <div class="row g-4">
-              <div class="col-12 col-md-6">
-                <span class="form-label fw-semibold d-block">Prioridade</span>
-                <div class="d-flex gap-2" role="group">
-                  <template v-for="opcao in opcoesPrioridade" :key="opcao.valor">
-                    <input
-                      :id="`prioridade-${opcao.valor}`"
-                      v-model="prioridade"
-                      type="radio"
-                      class="btn-check"
-                      :value="opcao.valor"
-                    />
-                    <label
-                      :for="`prioridade-${opcao.valor}`"
-                      class="btn rounded-pill flex-fill"
-                      :class="`btn-outline-${opcao.cor}`"
-                    >
-                      {{ opcao.rotulo }}
-                    </label>
-                  </template>
-                </div>
-              </div>
-
-              <div v-if="categorias.length > 0" class="col-12 col-md-6">
-                <label for="categoria" class="form-label fw-semibold">Categoria</label>
-                <select id="categoria" v-model="categoriaId" class="form-select rounded-3">
-                  <option value="">Sem categoria</option>
-                  <option v-for="categoria in categorias" :key="categoria.id" :value="categoria.id">
-                    {{ categoria.nome }}
-                  </option>
-                </select>
-              </div>
-            </div>
-
-            <AlertError v-if="erro" :mensagem="erro" />
-
-            <div class="d-flex flex-column-reverse flex-sm-row justify-content-end gap-2 pt-2">
-              <button type="button" class="btn btn-light rounded-pill px-4" @click="router.push(destinoAoSair)">
-                Cancelar
-              </button>
-              <button type="submit" class="btn btn-primary rounded-pill px-4" :disabled="enviando">
-                <i class="bi bi-check-lg me-1"></i>
-                {{ enviando ? 'Salvando...' : idEdicao ? 'Salvar alterações' : 'Criar chamado' }}
-              </button>
-            </div>
-          </form>
-        </div>
+  <div class="painel max-w-3xl mx-auto !p-8">
+    <div class="flex items-center gap-4 mb-8">
+      <span class="w-12 h-12 rounded-full bg-highlight flex items-center justify-center">
+        <i class="pi pi-pencil !text-xl"></i>
+      </span>
+      <div>
+        <h1 class="text-xl font-bold">{{ idEdicao ? `Editar chamado #${idEdicao}` : 'Novo chamado' }}</h1>
+        <p class="text-sm text-muted-color">Descreva o problema com o máximo de detalhes</p>
       </div>
     </div>
+
+    <form class="flex flex-col gap-6" @submit.prevent="enviar">
+      <div class="flex flex-col gap-2">
+        <label for="titulo" class="font-medium">Título</label>
+        <InputText
+          id="titulo"
+          v-model="titulo"
+          required
+          maxlength="150"
+          placeholder="Ex.: Impressora do 2º andar não imprime"
+          size="large"
+          fluid
+        />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <label for="descricao" class="font-medium">Descrição</label>
+        <Textarea
+          id="descricao"
+          v-model="descricao"
+          required
+          maxlength="4000"
+          rows="6"
+          auto-resize
+          placeholder="O que aconteceu? Desde quando? Já tentou algo?"
+          fluid
+        />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <span id="rotulo-prioridade" class="font-medium">Prioridade</span>
+        <SelectButton
+          v-model="prioridadeId"
+          :options="prioridades"
+          option-label="nome"
+          option-value="id"
+          :allow-empty="false"
+          aria-labelledby="rotulo-prioridade"
+          fluid
+        >
+          <template #option="{ option }">
+            <span class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: option.cor }"></span>{{ option.nome }}
+            </span>
+          </template>
+        </SelectButton>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-6">
+        <div v-if="tipos.length > 0" class="flex flex-col gap-2">
+          <label for="tipo" class="font-medium">Tipo</label>
+          <Select
+            v-model="tipoId"
+            label-id="tipo"
+            :options="tipos"
+            option-label="nome"
+            option-value="id"
+            placeholder="Sem tipo"
+            show-clear
+            fluid
+          >
+            <template #option="{ option }">
+              <span class="flex items-center gap-2"><i class="pi" :class="option.icone" :style="{ color: option.cor }"></i>{{ option.nome }}</span>
+            </template>
+          </Select>
+        </div>
+
+        <div v-if="categorias.length > 0" class="flex flex-col gap-2">
+          <label for="categoria" class="font-medium">Categoria</label>
+          <Select
+            v-model="categoriaId"
+            label-id="categoria"
+            :options="categorias"
+            option-label="nome"
+            option-value="id"
+            placeholder="Sem categoria"
+            show-clear
+            fluid
+          >
+            <template #option="{ option }">
+              <span class="flex items-center gap-2"><i class="pi" :class="option.icone" :style="{ color: option.cor }"></i>{{ option.nome }}</span>
+            </template>
+          </Select>
+        </div>
+      </div>
+
+      <AlertError v-if="erro" :mensagem="erro" />
+
+      <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
+        <Button :as="RouterLink" :to="destinoAoSair" severity="secondary" variant="text" rounded>Cancelar</Button>
+        <Button type="submit" rounded :disabled="enviando">
+          <i class="pi" :class="enviando ? 'pi-spin pi-spinner' : 'pi-check'"></i>
+          {{ enviando ? 'Salvando...' : idEdicao ? 'Salvar alterações' : 'Criar chamado' }}
+        </Button>
+      </div>
+    </form>
   </div>
 </template>

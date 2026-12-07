@@ -1,0 +1,258 @@
+# =====================================================
+# 1. CRIAR O CLUSTER
+# =====================================================
+
+kind create cluster --name fullstack
+
+
+# =====================================================
+# 2. VER O CLUSTER
+# =====================================================
+
+kubectl cluster-info
+
+kubectl get nodes
+
+
+# =====================================================
+# 3. CRIAR UMA APLICAÇÃO NGINX
+# =====================================================
+
+kubectl create deployment web --image=nginx:alpine
+
+
+# =====================================================
+# 4. VER OS RECURSOS CRIADOS
+# =====================================================
+
+kubectl get deployments
+
+kubectl get replicasets
+
+kubectl get pods
+
+
+# =====================================================
+# 5. VER DETALHES DO DEPLOYMENT
+# =====================================================
+
+kubectl describe deployment web
+
+
+# =====================================================
+# 6. VER O YAML DO DEPLOYMENT
+# =====================================================
+
+kubectl get deployment web -o yaml
+
+
+# =====================================================
+# 7. COPIAR O DEPLOYMENT PARA UM ARQUIVO YAML
+# =====================================================
+
+kubectl get deployment web -o yaml > deployment.yaml
+
+
+# Abrir para visualizar/editar
+code deployment.yaml
+
+
+# =====================================================
+# 8. CRIAR ACESSO À APLICAÇÃO
+# =====================================================
+
+kubectl expose deployment web --port=80
+
+kubectl get services
+
+
+# =====================================================
+# 9. ABRIR LOCALMENTE
+# =====================================================
+
+kubectl port-forward service/web 8080:80
+
+# Abrir:
+# http://localhost:8080
+
+# CTRL + C para parar
+
+
+# =====================================================
+# 10. ESCALAR A APLICAÇÃO
+# =====================================================
+
+kubectl scale deployment web --replicas=3
+
+kubectl get pods
+
+
+# =====================================================
+# 11. VER TODOS OS RECURSOS
+# =====================================================
+
+kubectl get all
+
+
+# =====================================================
+# 12. LOGS DE UM POD
+# =====================================================
+
+kubectl get pods
+
+kubectl logs NOME_DO_POD
+
+
+# =====================================================
+# 13. INFORMAÇÕES DO POD
+# =====================================================
+
+kubectl describe pod NOME_DO_POD
+
+
+# =====================================================
+# 14. ENTRAR DENTRO DO CONTAINER
+# =====================================================
+
+kubectl exec -it NOME_DO_POD -- sh
+
+
+# Para sair:
+exit
+
+
+# =====================================================
+# 15. NOSSA APLICAÇÃO DA AULA DOCKER
+# =====================================================
+
+# Verificar se a imagem existe
+docker images
+
+
+# Deve aparecer algo como:
+# aula-docker    v2
+
+
+# =====================================================
+# 16. CARREGAR NOSSA IMAGEM PARA O KIND
+# =====================================================
+
+kind load docker-image aula-docker:v2 --name fullstack
+
+
+# =====================================================
+# 17. CRIAR UM POD COM NOSSA IMAGEM
+# =====================================================
+
+kubectl run minha-app \
+  --image=aula-docker:v2 \
+  --image-pull-policy=IfNotPresent
+
+
+# =====================================================
+# 18. VER O POD
+# =====================================================
+
+kubectl get pods
+
+
+# =====================================================
+# 19. VER DETALHES DO NOSSO POD
+# =====================================================
+
+kubectl describe pod minha-app
+
+
+# =====================================================
+# 20. VER LOGS
+# =====================================================
+
+kubectl logs minha-app
+
+
+# =====================================================
+# 21. ACESSAR NOSSA APLICAÇÃO
+# =====================================================
+
+kubectl port-forward pod/minha-app 8081:80
+
+# Abrir:
+# http://localhost:8081
+
+# CTRL + C para parar
+
+
+# =====================================================
+# 22. REMOVER O POD
+# =====================================================
+
+kubectl delete pod minha-app
+
+
+# =====================================================
+# 23. AGORA CRIAR NOSSA APP COMO DEPLOYMENT
+# =====================================================
+
+kubectl create deployment minha-app \
+  --image=aula-docker:v1
+
+
+# =====================================================
+# 24. VER O DEPLOYMENT
+# =====================================================
+
+kubectl get deployments
+
+kubectl get pods
+
+
+# =====================================================
+# 25. CRIAR SERVICE PARA NOSSA APP
+# =====================================================
+
+kubectl expose deployment minha-app --port=80
+
+
+# =====================================================
+# 26. ACESSAR NOSSA APP
+# =====================================================
+
+kubectl port-forward service/minha-app 8081:80
+
+# http://localhost:8081
+
+
+# =====================================================
+# 27. ESCALAR NOSSA APLICAÇÃO
+# =====================================================
+
+kubectl scale deployment minha-app --replicas=3
+
+kubectl get pods
+
+
+# =====================================================
+# 28. VER TUDO
+# =====================================================
+
+kubectl get all
+
+
+# =====================================================
+# 29. REMOVER AS APLICAÇÕES
+# =====================================================
+
+kubectl delete deployment web
+
+kubectl delete service web
+
+kubectl delete deployment minha-app
+
+kubectl delete service minha-app
+
+
+# =====================================================
+# 30. DESTRUIR O LABORATÓRIO
+# =====================================================
+
+kind delete cluster --name fullstack

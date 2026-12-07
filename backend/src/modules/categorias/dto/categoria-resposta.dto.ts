@@ -6,4 +6,10 @@ export class CategoriaDto {
 
     @ApiProperty()
     nome!: string;
+
+    @ApiProperty()
+    cor!: string;
+
+    @ApiProperty()
+    icone!: string;
 }

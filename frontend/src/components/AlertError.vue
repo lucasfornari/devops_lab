@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import Message from 'primevue/message'
+
 defineProps<{ mensagem: string }>()
 </script>
 
 <template>
-  <div class="alert alert-danger d-flex align-items-center gap-2 py-2 mb-0 rounded-3" role="alert">
-    <i class="bi bi-exclamation-circle"></i>
-    <span>{{ mensagem }}</span>
-  </div>
+  <Message severity="error" role="alert">
+    <span class="flex items-center gap-2"><i class="pi pi-exclamation-circle"></i>{{ mensagem }}</span>
+  </Message>
 </template>

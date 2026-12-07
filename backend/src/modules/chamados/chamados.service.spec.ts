@@ -1,14 +1,31 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { Papel, PrioridadeChamado, StatusChamado } from '@prisma/client';
+import { AcaoAuditoria, Papel, StatusChamado } from '@prisma/client';
 
 import { PrismaService } from '../../shared/prisma/prisma.service';
+import { AuditoriaService } from '../auditoria/auditoria.service';
+import { PrioridadesService } from '../prioridades/prioridades.service';
 import { ChamadosService } from './chamados.service';
+import { OrdemChamados } from './dto/listar-chamados.dto';
 
 describe('ChamadosService', () => {
     const prisma = {
-        chamado: { findMany: jest.fn(), findUnique: jest.fn(), update: jest.fn(), delete: jest.fn() },
+        chamado: {
+            findMany: jest.fn(),
+            findUnique: jest.fn(),
+            update: jest.fn(),
+            delete: jest.fn(),
+            count: jest.fn().mockResolvedValue(0),
+            groupBy: jest.fn().mockResolvedValue([]),
+        },
+        $transaction: jest.fn((operacoes: Promise<unknown>[]) => Promise.all(operacoes)),
     };
-    const service = new ChamadosService(prisma as unknown as PrismaService);
+    const prioridades = { idPadrao: jest.fn() };
+    const auditoria = { registrar: jest.fn() };
+    const service = new ChamadosService(
+        prisma as unknown as PrismaService,
+        prioridades as unknown as PrioridadesService,
+        auditoria as unknown as AuditoriaService,
+    );
 
     beforeEach(() => jest.clearAllMocks());
 
@@ -28,14 +45,50 @@ describe('ChamadosService', () => {
         prisma.chamado.findMany.mockResolvedValue([]);
         await service.listar(
             { id: 7, papel: Papel.USUARIO },
-            { status: StatusChamado.ABERTO, prioridade: PrioridadeChamado.ALTA, categoriaId: 2 },
+            { status: StatusChamado.ABERTO, prioridades: [3, 4], tipoId: 1, categoriaId: 2 },
         );
         expect(prisma.chamado.findMany.mock.calls[0][0].where).toEqual({
             solicitanteId: 7,
             status: StatusChamado.ABERTO,
-            prioridade: PrioridadeChamado.ALTA,
+            prioridadeId: { in: [3, 4] },
+            tipoId: 1,
             categoriaId: 2,
         });
+    });
+
+    it('pagina o resultado e conta por status ignorando o filtro de status', async () => {
+        prisma.chamado.findMany.mockResolvedValue([]);
+        prisma.chamado.count.mockResolvedValue(45);
+        prisma.chamado.groupBy.mockResolvedValue([{ status: StatusChamado.ABERTO, _count: { _all: 30 } }]);
+
+        const resultado = await service.listar(
+            { id: 7, papel: Papel.AGENTE },
+            { status: StatusChamado.RESOLVIDO, pagina: 3, tamanho: 10 },
+        );
+
+        const consulta = prisma.chamado.findMany.mock.calls[0][0];
+        expect(consulta).toMatchObject({ skip: 20, take: 10, where: { status: StatusChamado.RESOLVIDO } });
+        expect(prisma.chamado.groupBy.mock.calls[0][0].where.status).toBeUndefined();
+        expect(resultado).toMatchObject({ total: 45, pagina: 3, tamanho: 10 });
+        expect(resultado.porStatus).toEqual({ ABERTO: 30, EM_ANDAMENTO: 0, RESOLVIDO: 0, FECHADO: 0 });
+    });
+
+    it('ordena por nível de prioridade quando pedido', async () => {
+        prisma.chamado.findMany.mockResolvedValue([]);
+        await service.listar({ id: 7, papel: Papel.AGENTE }, { ordenar: OrdemChamados.PRIORIDADE });
+        expect(prisma.chamado.findMany.mock.calls[0][0].orderBy).toEqual([
+            { prioridade: { nivel: 'desc' } },
+            { criadoEm: 'desc' },
+            { id: 'desc' },
+        ]);
+    });
+
+    it('registra na auditoria a tentativa de abrir chamado de outro usuário (IDOR)', async () => {
+        prisma.chamado.findUnique.mockResolvedValue({ id: 1, solicitanteId: 99, status: StatusChamado.ABERTO });
+        await expect(service.buscarPorId(1, { id: 7, papel: Papel.USUARIO })).rejects.toThrow(NotFoundException);
+        expect(auditoria.registrar).toHaveBeenCalledWith(
+            expect.objectContaining({ acao: AcaoAuditoria.ACESSO_NEGADO, entidadeId: 1, usuarioId: 7, sucesso: false }),
+        );
     });
 
     it('busca texto no título ou na descrição', async () => {

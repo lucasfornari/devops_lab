@@ -1,27 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { PrioridadeChamado } from '@/types'
+import type { Prioridade } from '@/types'
+import EtiquetaCor from '@/components/EtiquetaCor.vue'
 
-const props = defineProps<{ prioridade: PrioridadeChamado }>()
-
-const rotulos: Record<PrioridadeChamado, string> = {
-  BAIXA: 'Baixa',
-  MEDIA: 'Média',
-  ALTA: 'Alta',
-}
-
-const cores: Record<PrioridadeChamado, string> = {
-  BAIXA: 'bg-secondary-subtle text-secondary-emphasis',
-  MEDIA: 'bg-info-subtle text-info-emphasis',
-  ALTA: 'bg-danger-subtle text-danger-emphasis',
-}
-
-const rotulo = computed(() => rotulos[props.prioridade])
-const cor = computed(() => cores[props.prioridade])
+defineProps<{ prioridade: Prioridade }>()
 </script>
 
 <template>
-  <span class="badge rounded-pill fw-semibold" :class="cor">
-    <i class="bi bi-flag-fill me-1"></i>{{ rotulo }}
-  </span>
+  <EtiquetaCor :nome="prioridade.nome" :cor="prioridade.cor" icone="pi-flag-fill" />
 </template>
