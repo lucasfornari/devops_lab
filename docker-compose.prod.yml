@@ -1,0 +1,52 @@
+# Stack com as imagens de produção, as mesmas do Kubernetes e do GHCR: backend compilado
+# (target prod) e nginx servindo o build do frontend (devops/nginx/Dockerfile.prod).
+# É a stack que o job e2e do CI testa com o Playwright.
+#
+#   docker compose -f docker-compose.prod.yml up -d --build --wait
+#   docker compose -f docker-compose.prod.yml down -v
+#
+# Usa a porta 8080 como o docker-compose.yml (PORTA_HTTP muda); não suba os dois juntos.
+name: projeto-prod
+
+services:
+  postgres:
+    image: postgres:16.16-alpine3.24
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: projeto
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      target: prod
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/projeto
+      JWT_SECRET: dev-secret-troque-em-producao
+      ADMIN_EMAIL: admin@local.dev
+      ADMIN_SENHA: admin123
+      JWT_EXPIRACAO: 8h
+      PORT: 3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  nginx:
+    build:
+      context: .
+      dockerfile: devops/nginx/Dockerfile.prod
+    ports:
+      - "${PORTA_HTTP:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pgdata:
