@@ -114,7 +114,14 @@ as imagens de produção têm `HEALTHCHECK` em `/api/health`.
 JWT emitido em `POST /api/auth/registrar` (sempre cria papel `USUARIO`) e
 `POST /api/auth/login` (200), ambos respondendo `{ accessToken, usuario }`;
 `GET /api/auth/me` devolve o usuário do token (formato da aula de JWT). A
-expiração vem de `JWT_EXPIRACAO` (padrão `8h`). Os dois guards são globais (`APP_GUARD`), então toda
+expiração vem de `JWT_EXPIRACAO` (padrão `8h`). `POST /api/auth/logout` grava
+`sessaoValidaDesde` no usuário e o guard recusa tokens com `iat` anterior (o
+front chama no "Sair" e as outras abas saem pelo evento `storage`). Login e
+registro têm `ThrottlerGuard` (`LIMITE_LOGIN_POR_MINUTO`, padrão 5/min por IP,
+em memória por réplica); o 429 vira `TENTATIVAS_EXCEDIDAS` na auditoria pelo
+`FiltroDeErros`. `helmet` em `configurar-aplicacao.ts` (sem CSP/HSTS: a CSP fica
+no nginx de produção, que esconde os headers repetidos do backend com
+`proxy_hide_header`). Swagger só sobe com `NODE_ENV !== 'production'` ou `SWAGGER=1`. Os dois guards são globais (`APP_GUARD`), então toda
 rota exige token, exceto as marcadas com `@RotaPublica()`. O
 `AutenticacaoGuard` verifica o token e popula o usuário autenticado na
 requisição; o `PermissaoPorPapelGuard` barra por papel (`USUARIO` | `AGENTE` |

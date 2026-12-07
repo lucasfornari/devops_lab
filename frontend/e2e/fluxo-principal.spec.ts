@@ -61,3 +61,22 @@ test('visitante sem sessão é mandado para o login', async ({ page }) => {
   await page.goto('/chamados/novo')
   await expect(page).toHaveURL(/\/login\?redirecionar=/)
 })
+
+test('sair em uma aba encerra a sessão nas outras e invalida o token', async ({ browser }) => {
+  const contexto = await browser.newContext()
+  const aba1 = await contexto.newPage()
+  await entrar(aba1, ADMIN_EMAIL, ADMIN_SENHA)
+  const token = await aba1.evaluate(() => localStorage.getItem('chamados.token'))
+
+  const aba2 = await contexto.newPage()
+  await aba2.goto('/')
+  await expect(aba2.locator('[aria-controls="menu-usuario"]')).toBeVisible()
+
+  await aba1.locator('[aria-controls="menu-usuario"]').click()
+  await aba1.getByRole('menuitem', { name: 'Sair' }).click()
+  await expect(aba1).toHaveURL(/\/login/)
+  await expect(aba2).toHaveURL(/\/login/)
+
+  const resposta = await aba1.request.get('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+  expect(resposta.status()).toBe(401)
+})

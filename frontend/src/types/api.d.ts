@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Encerra a sessão: o token atual e os anteriores deixam de valer */
+        post: operations["AutenticacaoController_logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/me": {
         parameters: {
             query?: never;
@@ -360,7 +377,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        AcaoAuditoria: "LOGIN" | "LOGIN_FALHOU" | "REGISTRO" | "CRIAR" | "ATUALIZAR" | "EXCLUIR" | "ACESSO_NEGADO";
+        AcaoAuditoria: "LOGIN" | "LOGIN_FALHOU" | "REGISTRO" | "CRIAR" | "ATUALIZAR" | "EXCLUIR" | "ACESSO_NEGADO" | "LOGOUT" | "TENTATIVAS_EXCEDIDAS";
         UsuarioResumoDto: {
             id: number;
             nome: string;
@@ -703,6 +720,13 @@ export interface operations {
                     "application/json": components["schemas"]["AutenticacaoRespostaDto"];
                 };
             };
+            /** @description Muitas tentativas seguidas do mesmo IP */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AutenticacaoController_login: {
@@ -725,6 +749,30 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AutenticacaoRespostaDto"];
                 };
+            };
+            /** @description Muitas tentativas seguidas do mesmo IP */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AutenticacaoController_logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

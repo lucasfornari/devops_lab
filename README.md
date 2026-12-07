@@ -57,7 +57,26 @@ são definidos pelo ADMIN em **Administração → Usuários** (ele não pode mu
 próprio papel nem excluir a própria conta, então o sistema nunca fica sem
 administrador).
 
-Documentação da API (Swagger): `http://localhost:8080/api/docs`.
+Documentação da API (Swagger): `http://localhost:8080/api/docs` (só fora de
+produção; no k8s fica desligada, `SWAGGER=1` liga).
+
+### Segurança
+
+- **Logout de verdade:** `POST /api/auth/logout` grava `sessaoValidaDesde` no
+  usuário e o guard recusa qualquer token emitido antes disso (o atual e os de
+  outros dispositivos). Sair numa aba encerra a sessão nas outras abas também
+  (evento `storage` do navegador).
+- **Limite de tentativas:** login e cadastro aceitam `LIMITE_LOGIN_POR_MINUTO`
+  (padrão 5) requisições por minuto por IP (`@nestjs/throttler`); acima disso,
+  **429**, registrado na auditoria como `TENTATIVAS_EXCEDIDAS`. A contagem é
+  em memória, por réplica.
+- **Cabeçalhos:** `helmet` na API (sem `X-Powered-By`) e, no nginx,
+  `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`,
+  `server_tokens off` e, em produção, uma `Content-Security-Policy` que só
+  aceita scripts do próprio site.
+- **CSRF:** não se aplica, porque o token vai no cabeçalho `Authorization` e
+  não em cookie, e a API não habilita CORS. **IDOR:** chamado de outra pessoa
+  responde 404 e gera `ACESSO_NEGADO` (testado em `test/seguranca.e2e-spec.ts`).
 
 | Papel | O que pode fazer |
 |---|---|
@@ -163,7 +182,7 @@ projeto/
 │   ├── backend-deployment.yaml
 │   ├── backend-service.yaml   # Service ClusterIP — só acessível dentro do cluster
 │   ├── backend-hpa.yaml       # HorizontalPodAutoscaler (2-8 réplicas)
-│   ├── backend-configmap.yaml # NODE_ENV, PORT, PGHOST, PGPORT, JWT_EXPIRACAO
+│   ├── backend-configmap.yaml # NODE_ENV, PORT, PGHOST, PGPORT, JWT_EXPIRACAO, LIMITE_LOGIN_POR_MINUTO
 │   ├── backend-secret.yaml    # JWT_SECRET e admin inicial (dev/local apenas)
 │   ├── postgres-deployment.yaml
 │   ├── postgres-service.yaml  # Service ClusterIP
