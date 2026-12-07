@@ -98,6 +98,20 @@ jobs:
       - name: Baixar o projeto
         uses: actions/checkout@v4
 
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Antes do Compose: o volume de node_modules do serviço frontend criaria a pasta como root.
+      - name: Instalar dependências e o navegador
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
       - name: Subir a stack com Docker Compose
         run: docker compose up -d --build --wait
 
@@ -109,19 +123,6 @@ jobs:
           done
           docker compose logs
           exit 1
-
-      - name: Instalar Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Instalar dependências e o navegador
-        working-directory: frontend
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
 
       - name: Testes e2e da interface (Playwright)
         working-directory: frontend
