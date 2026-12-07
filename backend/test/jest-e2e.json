@@ -1,0 +1,19 @@
+{
+  "testEnvironment": "node",
+  "rootDir": ".",
+  "testRegex": "\\.e2e-spec\\.ts$",
+  "setupFiles": ["<rootDir>/variaveis-de-ambiente.ts"],
+  "globalSetup": "<rootDir>/preparar-banco.ts",
+  "transform": {
+    "^.+\\.ts$": [
+      "ts-jest",
+      {
+        "diagnostics": {
+          "ignoreCodes": [
+            151002
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -21,6 +21,19 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    services:
+      postgres:
+        image: postgres:16.16-alpine3.24
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - name: Baixar o projeto
         uses: actions/checkout@v4
@@ -41,8 +54,14 @@ jobs:
       - name: Type-check
         run: npx tsc --noEmit
 
-      - name: Testes
+      - name: Testes unitários
         run: npm test
+
+      - name: Testes e2e da API (Supertest)
+        run: npm run test:e2e
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/chamados_teste
+          JWT_SECRET: segredo-dos-testes
 
       - name: Build
         run: npm run build
@@ -71,6 +90,54 @@ jobs:
 
       - name: Type-check e build
         run: npm run build
+
+  e2e:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o projeto
+        uses: actions/checkout@v4
+
+      - name: Subir a stack com Docker Compose
+        run: docker compose up -d --build --wait
+
+      - name: Esperar o site e a API responderem
+        run: |
+          for tentativa in $(seq 1 30); do
+            curl -fs http://localhost:8080/ >/dev/null && curl -fs http://localhost:8080/api/health && exit 0
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependências e o navegador
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Testes e2e da interface (Playwright)
+        working-directory: frontend
+        run: npm run test:e2e
+
+      - name: Guardar o relatório do Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-playwright
+          path: frontend/playwright-report/
+          retention-days: 7
+
+      - name: Derrubar a stack
+        if: always()
+        run: docker compose down -v
 
   imagens:
     needs: [backend, frontend]

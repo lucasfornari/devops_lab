@@ -12,6 +12,7 @@
     "lint": "run-s \"lint:*\"",
     "lint:oxlint": "oxlint . --fix",
     "lint:eslint": "eslint . --fix --cache",
+    "test:e2e": "playwright test",
     "gerar:tipos": "openapi-typescript http://localhost:8080/api/docs-json -o src/types/api.d.ts"
   },
   "dependencies": {
@@ -24,6 +25,7 @@
     "vue-router": "5.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "4.3.5",
     "@tsconfig/node24": "24.0.5",
     "@types/node": "24.13.4",

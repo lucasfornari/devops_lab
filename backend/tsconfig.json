@@ -17,5 +17,5 @@
     "declaration": false,
     "sourceMap": false
   },
-  "include": ["src", "prisma"]
+  "include": ["src", "prisma", "test"]
 }
